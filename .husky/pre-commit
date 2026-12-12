@@ -1,1 +1,1 @@
-pnpm lint && pnpm format:check && pnpm test
+pnpm prepare:types && pnpm exec tsc --noEmit && pnpm exec eslint . && pnpm format:check && pnpm exec jest --maxWorkers=2
