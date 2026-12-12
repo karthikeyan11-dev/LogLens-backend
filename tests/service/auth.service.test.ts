@@ -191,6 +191,32 @@ describe('auth service', () => {
     expect(typeof res.token).toBe('string');
   });
 
+  it('enforces 72 UTF-8 byte limit on login without leaking account existence', async () => {
+    const exact72Bytes = 'p'.repeat(72);
+    const hash72 = await bcrypt.hash(exact72Bytes, 4);
+
+    jest.mocked(userRepo.findUserWithPasswordByEmail).mockResolvedValueOnce({
+      ...baseUser,
+      passwordHash: hash72,
+    });
+    jest.mocked(userRepo.updateLastLogin).mockResolvedValueOnce();
+
+    const okRes = await loginUserService({ email: 'dev@loglens.dev', password: exact72Bytes });
+    expect(okRes.user.email).toBe(baseUser.email);
+
+    // Same 72-byte prefix with an extra suffix must be rejected with generic 401 before DB lookup.
+    await expect(
+      loginUserService({ email: 'dev@loglens.dev', password: `${exact72Bytes}x` }),
+    ).rejects.toThrow('Invalid email or password');
+    expect(userRepo.findUserWithPasswordByEmail).toHaveBeenCalledTimes(1);
+
+    // Multibyte Unicode exceeding 72 UTF-8 bytes must also be rejected with generic 401.
+    await expect(
+      loginUserService({ email: 'dev@loglens.dev', password: '😀'.repeat(25) }),
+    ).rejects.toThrow('Invalid email or password');
+    expect(userRepo.findUserWithPasswordByEmail).toHaveBeenCalledTimes(1);
+  });
+
   it('getMeService returns profile or throws for missing/deactivated user', async () => {
     jest.mocked(userRepo.findUserById).mockResolvedValueOnce(null);
     await expect(getMeService('missing')).rejects.toThrow('User not found');

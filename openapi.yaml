@@ -253,6 +253,7 @@ components:
         password:
           type: string
           minLength: 1
+          maxLength: 72
     AuthResponse:
       type: object
       required:

@@ -10,9 +10,9 @@
   "main": "dist/src/server.js",
   "scripts": {
     "dev": "nodemon --watch src --ext ts,json --exec tsx src/server.ts",
-    "build": "pnpm generate:api && tsc -p tsconfig.build.json",
+    "build": "pnpm bundle:openapi && pnpm generate:types && tsc -p tsconfig.build.json",
     "start": "node dist/src/server.js",
-    "lint": "tsc --noEmit && eslint .",
+    "lint": "pnpm bundle:openapi && pnpm generate:types && tsc --noEmit && eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

@@ -115,6 +115,12 @@ export const registerUserService = async (input: RegisterRequestDto): Promise<Au
 };
 
 export const loginUserService = async (input: LoginRequestDto): Promise<AuthResponseDto> => {
+  // Reject passwords exceeding bcrypt's 72-byte limit with the same generic 401
+  // to avoid leaking account existence or validation details.
+  if (Buffer.byteLength(input.password, 'utf8') > BCRYPT_MAX_PASSWORD_BYTES) {
+    throw AppError.unauthorized('Invalid email or password');
+  }
+
   const user = await findUserWithPasswordByEmail(input.email);
   if (!user) {
     throw AppError.unauthorized('Invalid email or password');
