@@ -2,9 +2,26 @@ import { Types } from 'mongoose';
 
 import { LogSeverity, ProcessingStatus } from '../../src/constants/log';
 import { UserRole } from '../../src/constants/roles';
-import { ErrorGroupModel, LogEntryModel, LogFileModel, UserModel } from '../../src/model';
+import {
+  ErrorGroup,
+  ErrorGroupModel,
+  LogEntry,
+  LogEntryModel,
+  LogFile,
+  LogFileModel,
+  SeverityCounts,
+  User,
+  UserModel,
+} from '../../src/model';
 
 describe('Typegoose models', () => {
+  it('exports all model classes and Mongoose models', () => {
+    expect(User).toBeDefined();
+    expect(LogFile).toBeDefined();
+    expect(SeverityCounts).toBeDefined();
+    expect(LogEntry).toBeDefined();
+    expect(ErrorGroup).toBeDefined();
+  });
   it('configures UserModel collection, defaults, and passwordHash select: false', () => {
     expect(UserModel.collection.name).toBe('users');
     const passwordPath = UserModel.schema.path('passwordHash');
