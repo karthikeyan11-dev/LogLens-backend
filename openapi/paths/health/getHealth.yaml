@@ -3,6 +3,7 @@ get:
     - Health
   summary: Service health check
   operationId: getHealth
+  security: []
   responses:
     '200':
       description: Service is healthy
@@ -10,3 +11,15 @@ get:
         application/json:
           schema:
             $ref: ../../schemas/common/HealthResponse.yaml
+    '400':
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

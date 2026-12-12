@@ -25,4 +25,8 @@ export class AppError extends Error {
   public static notFound(message = 'Not found'): AppError {
     return new AppError(404, message);
   }
+
+  public static conflict(message = 'Conflict'): AppError {
+    return new AppError(409, message);
+  }
 }

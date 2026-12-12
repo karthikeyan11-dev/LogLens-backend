@@ -9,17 +9,42 @@ servers:
   - url: /api
     description: Local development server
 
+security:
+  - bearerAuth: []
+
 tags:
   - name: Health
     description: Service health and readiness endpoints
+  - name: Auth
+    description: User registration, login, and authenticated profile endpoints
 
 paths:
   /health:
     $ref: ./paths/health/getHealth.yaml
+  /auth/register:
+    $ref: ./paths/auth/register.yaml
+  /auth/login:
+    $ref: ./paths/auth/login.yaml
+  /auth/me:
+    $ref: ./paths/auth/me.yaml
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
     HealthResponse:
       $ref: ./schemas/common/HealthResponse.yaml
     ErrorResponse:
       $ref: ./schemas/common/ErrorResponse.yaml
+    UserProfile:
+      $ref: ./schemas/auth/UserProfile.yaml
+    RegisterRequest:
+      $ref: ./schemas/auth/RegisterRequest.yaml
+    LoginRequest:
+      $ref: ./schemas/auth/LoginRequest.yaml
+    AuthResponse:
+      $ref: ./schemas/auth/AuthResponse.yaml

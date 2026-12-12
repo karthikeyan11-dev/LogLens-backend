@@ -7,8 +7,12 @@ describe('AppError', () => {
     expect(badRequest.message).toBe('Invalid input');
     expect(badRequest.errors).toEqual(['field is required']);
 
+    expect(AppError.badRequest('Bad').errors).toEqual([]);
     expect(AppError.unauthorized().statusCode).toBe(401);
     expect(AppError.forbidden().statusCode).toBe(403);
     expect(AppError.notFound().statusCode).toBe(404);
+    expect(AppError.conflict().statusCode).toBe(409);
+    expect(AppError.conflict('Duplicate email').message).toBe('Duplicate email');
+    expect(new AppError(422, 'Unprocessable').errors).toEqual([]);
   });
 });

@@ -1,0 +1,125 @@
+import bcrypt from 'bcrypt';
+import jwt, { type SignOptions } from 'jsonwebtoken';
+
+import { env } from '../config/env';
+import { UserRole } from '../constants/roles';
+import type {
+  AuthResponseDto,
+  LoginRequestDto,
+  RegisterRequestDto,
+  UserProfileDto,
+} from '../dto/auth/auth.dto';
+import {
+  createUser,
+  findUserByEmail,
+  findUserById,
+  findUserWithPasswordByEmail,
+  updateLastLogin,
+} from '../repo/user.repo';
+import { toUserProfileDto } from '../transformer/user.transformer';
+import { AppError } from '../utils/AppError';
+
+const BCRYPT_SALT_ROUNDS = 12;
+
+export type JwtTokenPayload = {
+  sub: string;
+  email: string;
+  role: UserRole;
+};
+
+export const signAuthToken = (payload: JwtTokenPayload): string => {
+  const options: SignOptions = {
+    expiresIn: env.jwtExpiresIn as NonNullable<SignOptions['expiresIn']>,
+  };
+  return jwt.sign(payload, env.jwtSecret, options);
+};
+
+export const verifyAuthToken = (token: string): JwtTokenPayload => {
+  try {
+    const decoded = jwt.verify(token, env.jwtSecret) as jwt.JwtPayload;
+    const rawRole: unknown = decoded.role;
+    if (
+      typeof decoded.sub !== 'string' ||
+      typeof decoded.email !== 'string' ||
+      (rawRole !== UserRole.USER && rawRole !== UserRole.SUPER_ADMIN)
+    ) {
+      throw AppError.unauthorized('Invalid authentication token');
+    }
+    return {
+      sub: decoded.sub,
+      email: decoded.email,
+      role: rawRole,
+    };
+  } catch (err: unknown) {
+    if (err instanceof AppError) throw err;
+    throw AppError.unauthorized('Invalid or expired authentication token');
+  }
+};
+
+export const registerUserService = async (input: RegisterRequestDto): Promise<AuthResponseDto> => {
+  const normalizedEmail = input.email.toLowerCase().trim();
+  const existing = await findUserByEmail(normalizedEmail);
+  if (existing) {
+    throw AppError.conflict('Email is already registered');
+  }
+
+  const passwordHash = await bcrypt.hash(input.password, BCRYPT_SALT_ROUNDS);
+  // Public registration always creates a normal USER; SUPER_ADMIN cannot be self-assigned.
+  const user = await createUser({
+    email: normalizedEmail,
+    name: input.name,
+    passwordHash,
+    role: UserRole.USER,
+  });
+
+  const token = signAuthToken({
+    sub: user._id.toString(),
+    email: user.email,
+    role: user.role,
+  });
+
+  return {
+    token,
+    user: toUserProfileDto(user),
+  };
+};
+
+export const loginUserService = async (input: LoginRequestDto): Promise<AuthResponseDto> => {
+  const user = await findUserWithPasswordByEmail(input.email);
+  if (!user) {
+    throw AppError.unauthorized('Invalid email or password');
+  }
+
+  const passwordMatches = await bcrypt.compare(input.password, user.passwordHash);
+  if (!passwordMatches) {
+    throw AppError.unauthorized('Invalid email or password');
+  }
+
+  if (!user.isActive) {
+    throw AppError.forbidden('Account is deactivated');
+  }
+
+  await updateLastLogin(user._id.toString());
+
+  const token = signAuthToken({
+    sub: user._id.toString(),
+    email: user.email,
+    role: user.role,
+  });
+
+  return {
+    token,
+    user: toUserProfileDto(user),
+  };
+};
+
+export const getMeService = async (userId: string): Promise<UserProfileDto> => {
+  const user = await findUserById(userId);
+  if (!user) {
+    throw AppError.unauthorized('User not found');
+  }
+  if (!user.isActive) {
+    throw AppError.forbidden('Account is deactivated');
+  }
+  return toUserProfileDto(user);
+};
