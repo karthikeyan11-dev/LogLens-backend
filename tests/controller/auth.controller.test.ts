@@ -1,0 +1,99 @@
+import { UserRole } from '../../src/constants/roles';
+import { getMe, loginUser, registerUser } from '../../src/controller/auth.controller';
+import * as authService from '../../src/service/auth.service';
+import type { TypedRequest } from '../../src/types/api';
+import type { TypedResponse } from '../../src/types/express';
+
+jest.mock('../../src/service/auth.service');
+
+const createRes = <T extends 'registerUser' | 'loginUser' | 'getMe'>(): {
+  res: TypedResponse<T>;
+  status: jest.Mock;
+  json: jest.Mock;
+} => {
+  const json = jest.fn();
+  const status = jest.fn().mockReturnValue({ json });
+  return { res: { status } as unknown as TypedResponse<T>, status, json };
+};
+
+describe('auth controller', () => {
+  const authResult = {
+    token: 'jwt-token',
+    user: {
+      id: 'u1',
+      email: 'dev@loglens.dev',
+      name: 'Dev',
+      role: UserRole.USER,
+      isActive: true,
+      lastLoginAt: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+  };
+
+  it('registerUser returns 201 and forwards errors', async () => {
+    jest.mocked(authService.registerUserService).mockResolvedValueOnce(authResult);
+    const { res, status, json } = createRes<'registerUser'>();
+    const next = jest.fn();
+
+    await registerUser(
+      {
+        body: { email: 'dev@loglens.dev', name: 'Dev', password: 'Password123!' },
+      } as TypedRequest['registerUser'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(201);
+    expect(json).toHaveBeenCalledWith(authResult);
+
+    jest.mocked(authService.registerUserService).mockRejectedValueOnce(new Error('fail'));
+    await registerUser(
+      {
+        body: { email: 'dev@loglens.dev', name: 'Dev', password: 'Password123!' },
+      } as TypedRequest['registerUser'],
+      res,
+      next,
+    );
+    expect(next).toHaveBeenCalled();
+  });
+
+  it('loginUser returns 200 and forwards errors', async () => {
+    jest.mocked(authService.loginUserService).mockResolvedValueOnce(authResult);
+    const { res, status, json } = createRes<'loginUser'>();
+    const next = jest.fn();
+
+    await loginUser(
+      { body: { email: 'dev@loglens.dev', password: 'Password123!' } } as TypedRequest['loginUser'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith(authResult);
+
+    jest.mocked(authService.loginUserService).mockRejectedValueOnce(new Error('fail'));
+    await loginUser(
+      { body: { email: 'dev@loglens.dev', password: 'Password123!' } } as TypedRequest['loginUser'],
+      res,
+      next,
+    );
+    expect(next).toHaveBeenCalled();
+  });
+
+  it('getMe returns 200 and handles missing authUser or service errors', async () => {
+    jest.mocked(authService.getMeService).mockResolvedValueOnce(authResult.user);
+    const { res, status, json } = createRes<'getMe'>();
+    const next = jest.fn();
+
+    await getMe(
+      {
+        authUser: { id: 'u1', email: 'dev@loglens.dev', role: UserRole.USER, isActive: true },
+      } as unknown as TypedRequest['getMe'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith(authResult.user);
+
+    await getMe({} as TypedRequest['getMe'], res, next);
+    expect(next).toHaveBeenCalled();
+  });
+});

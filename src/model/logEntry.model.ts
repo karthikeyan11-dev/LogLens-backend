@@ -41,7 +41,7 @@ export class LogEntry {
   @prop({ default: null, type: () => String })
   public rawSeverity!: string | null;
 
-  @prop({ required: true, default: '', type: () => String })
+  @prop({ default: '', type: () => String })
   public message!: string;
 
   @prop({ required: true, type: () => String })

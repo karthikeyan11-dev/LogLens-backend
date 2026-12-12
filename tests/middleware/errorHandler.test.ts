@@ -1,0 +1,74 @@
+import type { NextFunction, Request, Response } from 'express';
+
+import { errorHandler } from '../../src/middleware/errorHandler';
+import { AppError } from '../../src/utils/AppError';
+
+const createMockRes = (): { res: Response; status: jest.Mock; json: jest.Mock } => {
+  const json = jest.fn();
+  const status = jest.fn().mockReturnValue({ json });
+  return { res: { status } as unknown as Response, status, json };
+};
+
+describe('errorHandler middleware', () => {
+  const req = { headers: { 'x-request-id': 'req-1' } } as unknown as Request;
+  const next = jest.fn() as NextFunction;
+
+  it('handles AppError with and without errors array', () => {
+    const { res, status, json } = createMockRes();
+    errorHandler(AppError.badRequest('Bad input', ['email invalid']), req, res, next);
+    expect(status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 400,
+      message: 'Bad input',
+      errors: ['email invalid'],
+    });
+
+    const mock2 = createMockRes();
+    errorHandler(AppError.unauthorized('Denied'), req, mock2.res, next);
+    expect(mock2.status).toHaveBeenCalledWith(401);
+    expect(mock2.json).toHaveBeenCalledWith({ statusCode: 401, message: 'Denied' });
+  });
+
+  it('handles OpenApiValidatorError', () => {
+    const { res, status, json } = createMockRes();
+    errorHandler(
+      {
+        status: 400,
+        message: 'Bad Request',
+        errors: [
+          { path: '.body.email', message: 'must match format "email"' },
+          { path: '', message: 'unknown error' },
+        ],
+      },
+      req,
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 400,
+      message: 'Bad Request',
+      errors: ['.body.email: must match format "email"', 'unknown error'],
+    });
+  });
+
+  it('handles Mongo duplicate key error (code 11000)', () => {
+    const { res, status, json } = createMockRes();
+    errorHandler({ code: 11000 }, req, res, next);
+    expect(status).toHaveBeenCalledWith(409);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 409,
+      message: 'A record with these details already exists',
+    });
+  });
+
+  it('returns generic 500 for unknown errors without leaking details', () => {
+    const { res, status, json } = createMockRes();
+    errorHandler(new Error('sensitive db stack'), req, res, next);
+    expect(status).toHaveBeenCalledWith(500);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 500,
+      message: 'Internal server error',
+    });
+  });
+});

@@ -10,27 +10,34 @@
   "main": "dist/src/server.js",
   "scripts": {
     "dev": "nodemon --watch src --ext ts,json --exec tsx src/server.ts",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "pnpm prepare:types && tsc -p tsconfig.build.json",
     "start": "node dist/src/server.js",
-    "lint": "tsc --noEmit && eslint .",
+    "lint": "pnpm prepare:types && tsc --noEmit && eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "jest --maxWorkers=2",
-    "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage --maxWorkers=2",
+    "test": "pnpm prepare:types && jest --maxWorkers=2",
+    "test:watch": "pnpm prepare:types && jest --watch",
+    "test:coverage": "pnpm prepare:types && jest --coverage --maxWorkers=2",
     "bundle:openapi": "redocly bundle openapi/openapi.yaml -o openapi.yaml",
-    "generate:types": "openapi-typescript",
+    "generate:types": "openapi-typescript openapi.yaml -o src/types/api.generated.ts",
+    "prepare:types": "pnpm bundle:openapi && pnpm generate:types",
     "generate:api": "pnpm bundle:openapi && node -e \"const fs = require('fs'); if (fs.existsSync('../loglens-web')) { fs.copyFileSync('openapi.yaml', '../loglens-web/openapi.yaml'); }\" && pnpm generate:types",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f mongodb",
+    "seed:admin": "tsx src/scripts/seedSuperAdmin.ts",
     "prepare": "husky"
   },
   "dependencies": {
     "@typegoose/typegoose": "^12.10.0",
+    "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
     "dotenv": "^17.0.0",
     "express": "^4.21.2",
     "express-openapi-validator": "^5.3.7",
     "js-yaml": "^4.1.0",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.13.0",
     "pino": "^9.4.0",
     "pino-http": "^10.3.0",
@@ -39,10 +46,12 @@
   },
   "devDependencies": {
     "@redocly/cli": "^1.25.0",
+    "@types/bcrypt": "^6.0.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^4.17.21",
     "@types/jest": "^29.5.14",
     "@types/js-yaml": "^4.0.9",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.0.0",
     "@types/swagger-ui-express": "^4.1.7",
     "eslint": "^9.0.0",
@@ -60,5 +69,10 @@
     "tsx": "^4.19.2",
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.0.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "bcrypt"
+    ]
   }
 }
