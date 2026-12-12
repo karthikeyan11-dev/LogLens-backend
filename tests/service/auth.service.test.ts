@@ -53,16 +53,23 @@ describe('auth service', () => {
     expect(() => verifyAuthToken('not-a-jwt')).toThrow('Invalid or expired authentication token');
   });
 
-  it('registers a new USER and rejects duplicate emails', async () => {
+  it('registers a new USER with trimmed name and rejects duplicate emails', async () => {
     jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
     jest.mocked(userRepo.createUser).mockResolvedValueOnce(baseUser);
 
     const res = await registerUserService({
       email: 'Dev@LogLens.dev',
-      name: 'Dev User',
+      name: '  Dev User  ',
       password: 'Password123!',
     });
 
+    expect(userRepo.createUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: 'dev@loglens.dev',
+        name: 'Dev User',
+        role: UserRole.USER,
+      }),
+    );
     expect(res.user.role).toBe(UserRole.USER);
     expect(typeof res.token).toBe('string');
     expect('passwordHash' in res.user).toBe(false);
@@ -75,6 +82,78 @@ describe('auth service', () => {
         password: 'Password123!',
       }),
     ).rejects.toThrow('Email is already registered');
+  });
+
+  it('validates normalized name (rejects empty, whitespace-only, too short, and too long)', async () => {
+    await expect(
+      registerUserService({
+        email: 'dev@loglens.dev',
+        name: '',
+        password: 'Password123!',
+      }),
+    ).rejects.toThrow('Name cannot be empty or whitespace-only');
+
+    await expect(
+      registerUserService({
+        email: 'dev@loglens.dev',
+        name: '   \t\n  ',
+        password: 'Password123!',
+      }),
+    ).rejects.toThrow('Name cannot be empty or whitespace-only');
+
+    await expect(
+      registerUserService({
+        email: 'dev@loglens.dev',
+        name: ' A ',
+        password: 'Password123!',
+      }),
+    ).rejects.toThrow('Name must be between 2 and 120 characters');
+
+    await expect(
+      registerUserService({
+        email: 'dev@loglens.dev',
+        name: 'a'.repeat(121),
+        password: 'Password123!',
+      }),
+    ).rejects.toThrow('Name must be between 2 and 120 characters');
+  });
+
+  it('enforces password min length and 72 UTF-8 byte bcrypt limit without truncation', async () => {
+    await expect(
+      registerUserService({
+        email: 'dev@loglens.dev',
+        name: 'Dev User',
+        password: 'short',
+      }),
+    ).rejects.toThrow('Password must be at least 8 characters long');
+
+    const exact72Bytes = 'a'.repeat(72);
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
+    jest.mocked(userRepo.createUser).mockResolvedValueOnce(baseUser);
+    const okRes = await registerUserService({
+      email: 'dev@loglens.dev',
+      name: 'Dev User',
+      password: exact72Bytes,
+    });
+    expect(okRes.user.email).toBe(baseUser.email);
+
+    // Shares the exact same first 72 bytes as exact72Bytes — must be rejected, not truncated.
+    await expect(
+      registerUserService({
+        email: 'dev@loglens.dev',
+        name: 'Dev User',
+        password: `${exact72Bytes}b`,
+      }),
+    ).rejects.toThrow('Password must not exceed 72 UTF-8 bytes');
+
+    // Multibyte Unicode: 25 emojis = 25 characters (< 72 chars) but 100 UTF-8 bytes (> 72 bytes).
+    await expect(
+      registerUserService({
+        email: 'dev@loglens.dev',
+        name: 'Dev User',
+        password: '😀'.repeat(25),
+      }),
+    ).rejects.toThrow('Password must not exceed 72 UTF-8 bytes');
   });
 
   it('logs in active user, rejects invalid credentials, and blocks deactivated accounts', async () => {

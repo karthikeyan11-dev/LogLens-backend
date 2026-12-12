@@ -20,11 +20,38 @@ import { toUserProfileDto } from '../transformer/user.transformer';
 import { AppError } from '../utils/AppError';
 
 const BCRYPT_SALT_ROUNDS = 12;
+const BCRYPT_MAX_PASSWORD_BYTES = 72;
+const MIN_PASSWORD_LENGTH = 8;
+const MIN_NAME_LENGTH = 2;
+const MAX_NAME_LENGTH = 120;
 
 export type JwtTokenPayload = {
   sub: string;
   email: string;
   role: UserRole;
+};
+
+const normalizeAndValidateName = (rawName: string): string => {
+  const normalized = rawName.trim();
+  if (normalized.length === 0) {
+    throw AppError.badRequest('Name cannot be empty or whitespace-only');
+  }
+  if (normalized.length < MIN_NAME_LENGTH || normalized.length > MAX_NAME_LENGTH) {
+    throw AppError.badRequest(
+      `Name must be between ${MIN_NAME_LENGTH} and ${MAX_NAME_LENGTH} characters`,
+    );
+  }
+  return normalized;
+};
+
+const validatePassword = (password: string): void => {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw AppError.badRequest(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long`);
+  }
+  // Bcrypt silently truncates inputs beyond 72 UTF-8 bytes; reject oversized passwords explicitly.
+  if (Buffer.byteLength(password, 'utf8') > BCRYPT_MAX_PASSWORD_BYTES) {
+    throw AppError.badRequest(`Password must not exceed ${BCRYPT_MAX_PASSWORD_BYTES} UTF-8 bytes`);
+  }
 };
 
 export const signAuthToken = (payload: JwtTokenPayload): string => {
@@ -58,6 +85,9 @@ export const verifyAuthToken = (token: string): JwtTokenPayload => {
 
 export const registerUserService = async (input: RegisterRequestDto): Promise<AuthResponseDto> => {
   const normalizedEmail = input.email.toLowerCase().trim();
+  const normalizedName = normalizeAndValidateName(input.name);
+  validatePassword(input.password);
+
   const existing = await findUserByEmail(normalizedEmail);
   if (existing) {
     throw AppError.conflict('Email is already registered');
@@ -67,7 +97,7 @@ export const registerUserService = async (input: RegisterRequestDto): Promise<Au
   // Public registration always creates a normal USER; SUPER_ADMIN cannot be self-assigned.
   const user = await createUser({
     email: normalizedEmail,
-    name: input.name,
+    name: normalizedName,
     passwordHash,
     role: UserRole.USER,
   });

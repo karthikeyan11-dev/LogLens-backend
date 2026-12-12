@@ -27,8 +27,6 @@ const config: Config = {
     '!src/constants/**',
     '!src/route/**',
     '!src/model/**',
-    '!src/scripts/**',
-    '!src/config/database.ts',
     '!src/utils/logger.ts',
   ],
   coverageThreshold: {
