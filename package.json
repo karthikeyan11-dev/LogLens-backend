@@ -17,7 +17,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "pnpm prepare:types && jest --maxWorkers=2",
-    "test:watch": "jest --watch",
+    "test:watch": "pnpm prepare:types && jest --watch",
     "test:coverage": "pnpm prepare:types && jest --coverage --maxWorkers=2",
     "bundle:openapi": "redocly bundle openapi/openapi.yaml -o openapi.yaml",
     "generate:types": "openapi-typescript openapi.yaml -o src/types/api.generated.ts",
