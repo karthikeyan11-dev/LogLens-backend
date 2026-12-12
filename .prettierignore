@@ -1,0 +1,7 @@
+dist/
+node_modules/
+coverage/
+src/types/api.generated.ts
+pnpm-lock.yaml
+.husky/
+openapi.yaml

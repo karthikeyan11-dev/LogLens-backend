@@ -1,0 +1,12 @@
+get:
+  tags:
+    - Health
+  summary: Service health check
+  operationId: getHealth
+  responses:
+    '200':
+      description: Service is healthy
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/HealthResponse.yaml

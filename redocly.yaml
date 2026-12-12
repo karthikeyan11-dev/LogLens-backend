@@ -1,0 +1,38 @@
+apis:
+  main:
+    root: openapi/openapi.yaml
+    x-openapi-ts:
+      output: src/types/api.generated.ts
+
+rules:
+  operation-operationId: error
+  operation-operationId-unique: error
+  operation-summary: error
+  no-unused-components: error
+  path-declaration-must-exist: error
+  path-not-include-query: error
+  path-parameters-defined: error
+  operation-tag-defined: error
+  no-ambiguous-paths: error
+  no-http-verbs-in-paths: error
+  no-identical-paths: error
+  no-undefined-server-variable: error
+  paths-kebab-case: error
+  struct: error
+  security-defined: off
+  info-license: off
+  info-contact: off
+  tag-description: warn
+  response-contains-header: off
+
+extends:
+  - recommended
+
+theme:
+  openapi:
+    schemaExpansionLevel: 2
+    generateCodeSamples:
+      languages:
+        - lang: curl
+        - lang: JavaScript
+        - lang: Python

@@ -1,0 +1,51 @@
+openapi: 3.0.3
+info:
+  title: LogLens API
+  version: 1.0.0
+  description: LogLens application log investigation platform API.
+servers:
+  - url: /api
+    description: Local development server
+tags:
+  - name: Health
+    description: Service health and readiness endpoints
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Service health check
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          example: ok
+    ErrorResponse:
+      type: object
+      required:
+        - statusCode
+        - message
+      properties:
+        statusCode:
+          type: integer
+          example: 400
+        message:
+          type: string
+          example: Validation failed
+        errors:
+          type: array
+          items:
+            type: string

@@ -1,0 +1,25 @@
+openapi: 3.0.3
+
+info:
+  title: LogLens API
+  version: 1.0.0
+  description: LogLens application log investigation platform API.
+
+servers:
+  - url: /api
+    description: Local development server
+
+tags:
+  - name: Health
+    description: Service health and readiness endpoints
+
+paths:
+  /health:
+    $ref: ./paths/health/getHealth.yaml
+
+components:
+  schemas:
+    HealthResponse:
+      $ref: ./schemas/common/HealthResponse.yaml
+    ErrorResponse:
+      $ref: ./schemas/common/ErrorResponse.yaml
