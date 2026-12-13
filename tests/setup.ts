@@ -1,6 +1,8 @@
 process.env.NODE_ENV = 'test';
 process.env.PORT = '4000';
 process.env.MONGODB_URI = 'mongodb://localhost:27017/loglens_test';
+process.env.REDIS_URL = 'redis://localhost:6379';
+process.env.REDIS_KEY_PREFIX = 'loglens_test:';
 process.env.JWT_SECRET = 'test_jwt_secret';
 process.env.LOG_LEVEL = 'silent';
 process.env.EMAIL_PROVIDER = 'console';

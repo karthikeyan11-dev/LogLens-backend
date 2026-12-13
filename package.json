@@ -26,6 +26,7 @@
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f mongodb",
+    "redis:logs": "docker compose logs -f redis",
     "seed:admin": "tsx src/scripts/seedSuperAdmin.ts",
     "prepare": "husky"
   },
@@ -37,6 +38,7 @@
     "dotenv": "^17.0.0",
     "express": "^4.21.2",
     "express-openapi-validator": "^5.3.7",
+    "ioredis": "^6.1.1",
     "js-yaml": "^4.1.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.13.0",
