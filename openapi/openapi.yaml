@@ -17,6 +17,8 @@ tags:
     description: Service health and readiness endpoints
   - name: Auth
     description: User registration, login, password reset, and authenticated profile endpoints
+  - name: Logs
+    description: Log file upload, parsing, and investigation endpoints
 
 paths:
   /health:
@@ -35,6 +37,8 @@ paths:
     $ref: ./paths/auth/verifyOtp.yaml
   /auth/reset-password:
     $ref: ./paths/auth/resetPassword.yaml
+  /logs/upload:
+    $ref: ./paths/logs/uploadLogFile.yaml
 
 components:
   securitySchemes:
@@ -66,3 +70,7 @@ components:
       $ref: ./schemas/auth/VerifyOtpRequest.yaml
     ResetPasswordRequest:
       $ref: ./schemas/auth/ResetPasswordRequest.yaml
+    SeverityCounts:
+      $ref: ./schemas/logs/SeverityCounts.yaml
+    LogFileSummary:
+      $ref: ./schemas/logs/LogFileSummary.yaml

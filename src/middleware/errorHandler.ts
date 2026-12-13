@@ -24,6 +24,20 @@ const isMongoDuplicateKeyError = (err: unknown): boolean =>
   'code' in err &&
   (err as Record<string, unknown>).code === 11000;
 
+type MulterLikeError = {
+  name: string;
+  code: string;
+  message: string;
+};
+
+const isMulterError = (err: unknown): err is MulterLikeError =>
+  typeof err === 'object' &&
+  err !== null &&
+  'name' in err &&
+  (err as Record<string, unknown>).name === 'MulterError' &&
+  'code' in err &&
+  typeof (err as Record<string, unknown>).code === 'string';
+
 export const errorHandler = (
   err: unknown,
   req: Request,
@@ -51,6 +65,16 @@ export const errorHandler = (
       errors: err.errors.map((e) => (e.path ? `${e.path}: ${e.message}` : e.message)),
     };
     res.status(err.status).json(body);
+    return;
+  }
+
+  if (isMulterError(err)) {
+    const statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    const message =
+      err.code === 'LIMIT_FILE_SIZE' ? 'Uploaded file exceeds maximum allowed size' : err.message;
+    logger.warn({ requestId: reqId, statusCode, code: err.code }, message);
+    const body: ErrorResponseDto = { statusCode, message };
+    res.status(statusCode).json(body);
     return;
   }
 

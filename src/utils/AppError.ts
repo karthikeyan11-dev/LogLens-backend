@@ -30,6 +30,14 @@ export class AppError extends Error {
     return new AppError(409, message);
   }
 
+  public static payloadTooLarge(message = 'Payload too large'): AppError {
+    return new AppError(413, message);
+  }
+
+  public static unsupportedMediaType(message = 'Unsupported media type'): AppError {
+    return new AppError(415, message);
+  }
+
   public static tooManyRequests(message = 'Too many requests'): AppError {
     return new AppError(429, message);
   }
