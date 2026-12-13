@@ -16,17 +16,25 @@ tags:
   - name: Health
     description: Service health and readiness endpoints
   - name: Auth
-    description: User registration, login, and authenticated profile endpoints
+    description: User registration, login, password reset, and authenticated profile endpoints
 
 paths:
   /health:
     $ref: ./paths/health/getHealth.yaml
   /auth/register:
     $ref: ./paths/auth/register.yaml
+  /auth/check-email:
+    $ref: ./paths/auth/checkEmail.yaml
   /auth/login:
     $ref: ./paths/auth/login.yaml
   /auth/me:
     $ref: ./paths/auth/me.yaml
+  /auth/forgot-password:
+    $ref: ./paths/auth/forgotPassword.yaml
+  /auth/verify-otp:
+    $ref: ./paths/auth/verifyOtp.yaml
+  /auth/reset-password:
+    $ref: ./paths/auth/resetPassword.yaml
 
 components:
   securitySchemes:
@@ -40,11 +48,21 @@ components:
       $ref: ./schemas/common/HealthResponse.yaml
     ErrorResponse:
       $ref: ./schemas/common/ErrorResponse.yaml
+    MessageResponse:
+      $ref: ./schemas/common/MessageResponse.yaml
     UserProfile:
       $ref: ./schemas/auth/UserProfile.yaml
     RegisterRequest:
       $ref: ./schemas/auth/RegisterRequest.yaml
+    CheckEmailRequest:
+      $ref: ./schemas/auth/CheckEmailRequest.yaml
     LoginRequest:
       $ref: ./schemas/auth/LoginRequest.yaml
     AuthResponse:
       $ref: ./schemas/auth/AuthResponse.yaml
+    ForgotPasswordRequest:
+      $ref: ./schemas/auth/ForgotPasswordRequest.yaml
+    VerifyOtpRequest:
+      $ref: ./schemas/auth/VerifyOtpRequest.yaml
+    ResetPasswordRequest:
+      $ref: ./schemas/auth/ResetPasswordRequest.yaml

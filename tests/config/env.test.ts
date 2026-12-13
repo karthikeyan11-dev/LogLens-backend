@@ -16,7 +16,36 @@ describe('env config', () => {
       corsOrigin: 'http://localhost:5173',
       maxUploadSizeMb: 10,
       logLevel: 'info',
+      email: {
+        provider: 'console',
+        fromName: 'LogLens',
+        fromAddress: 'noreply@loglens.dev',
+        brevoApiKey: '',
+      },
+      otp: {
+        expiresMinutes: 10,
+        maxAttempts: 5,
+      },
     });
+  });
+
+  it('requires BREVO_API_KEY when EMAIL_PROVIDER is brevo', () => {
+    expect(() =>
+      loadEnv({
+        MONGODB_URI: 'mongodb://localhost:27017/loglens_test',
+        JWT_SECRET: 'super-secret',
+        EMAIL_PROVIDER: 'brevo',
+      }),
+    ).toThrow('BREVO_API_KEY is required when EMAIL_PROVIDER is set to brevo');
+
+    const brevoConfig = loadEnv({
+      MONGODB_URI: 'mongodb://localhost:27017/loglens_test',
+      JWT_SECRET: 'super-secret',
+      EMAIL_PROVIDER: 'brevo',
+      BREVO_API_KEY: 'xkeysib-test-key',
+    });
+    expect(brevoConfig.email.provider).toBe('brevo');
+    expect(brevoConfig.email.brevoApiKey).toBe('xkeysib-test-key');
   });
 
   it('throws a descriptive error when required variables are missing', () => {

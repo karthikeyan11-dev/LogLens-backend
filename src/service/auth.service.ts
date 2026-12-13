@@ -2,28 +2,49 @@ import bcrypt from 'bcrypt';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 
 import { env } from '../config/env';
+import { OtpPurpose } from '../constants/otp';
 import { UserRole } from '../constants/roles';
 import type {
   AuthResponseDto,
+  CheckEmailRequestDto,
+  ForgotPasswordRequestDto,
   LoginRequestDto,
   RegisterRequestDto,
+  ResetPasswordRequestDto,
   UserProfileDto,
+  VerifyOtpRequestDto,
 } from '../dto/auth/auth.dto';
+import type { MessageResponseDto } from '../dto/common/common.dto';
+import {
+  createOtp,
+  findLatestActiveOtp,
+  incrementOtpAttempts,
+  invalidateOtpsForEmail,
+  markOtpUsed,
+  markOtpVerified,
+  type OtpRecord,
+} from '../repo/otp.repo';
 import {
   createUser,
   findUserByEmail,
   findUserById,
   findUserWithPasswordByEmail,
   updateLastLogin,
+  updateUserPassword,
 } from '../repo/user.repo';
 import { toUserProfileDto } from '../transformer/user.transformer';
 import { AppError } from '../utils/AppError';
+import { logger } from '../utils/logger';
+import { generateOtpCode, hashOtpCode, verifyOtpHash } from '../utils/otp';
+import { sendPasswordResetOtpEmail } from './email.service';
 
 const BCRYPT_SALT_ROUNDS = 12;
 const BCRYPT_MAX_PASSWORD_BYTES = 72;
 const MIN_PASSWORD_LENGTH = 8;
 const MIN_NAME_LENGTH = 2;
 const MAX_NAME_LENGTH = 120;
+const MS_PER_MINUTE = 60_000;
+const FORGOT_PASSWORD_SENT_MESSAGE = 'Verification code sent to your email.';
 
 export type JwtTokenPayload = {
   sub: string;
@@ -54,6 +75,25 @@ const validatePassword = (password: string): void => {
   }
 };
 
+const validateActiveOtpAttempt = async (email: string, otp: string): Promise<OtpRecord> => {
+  const otpRecord = await findLatestActiveOtp(email, OtpPurpose.PASSWORD_RESET);
+  if (!otpRecord || otpRecord.expiresAt.getTime() <= Date.now()) {
+    throw AppError.unauthorized('Invalid or expired verification code');
+  }
+
+  if (otpRecord.attempts >= env.otp.maxAttempts) {
+    throw AppError.tooManyRequests('Too many verification attempts. Please request a new code.');
+  }
+
+  const isMatch = verifyOtpHash(email, otp, otpRecord.otpHash, env.jwtSecret);
+  if (!isMatch) {
+    await incrementOtpAttempts(otpRecord._id.toString());
+    throw AppError.unauthorized('Invalid or expired verification code');
+  }
+
+  return otpRecord;
+};
+
 export const signAuthToken = (payload: JwtTokenPayload): string => {
   const options: SignOptions = {
     expiresIn: env.jwtExpiresIn as NonNullable<SignOptions['expiresIn']>,
@@ -81,6 +121,17 @@ export const verifyAuthToken = (token: string): JwtTokenPayload => {
     if (err instanceof AppError) throw err;
     throw AppError.unauthorized('Invalid or expired authentication token');
   }
+};
+
+export const checkEmailAvailabilityService = async (
+  input: CheckEmailRequestDto,
+): Promise<MessageResponseDto> => {
+  const normalizedEmail = input.email.toLowerCase().trim();
+  const existingUser = await findUserByEmail(normalizedEmail);
+  if (existingUser) {
+    throw AppError.conflict('An account with this email already exists. Please try Sign in.');
+  }
+  return { message: 'Email is available' };
 };
 
 export const registerUserService = async (input: RegisterRequestDto): Promise<AuthResponseDto> => {
@@ -158,4 +209,78 @@ export const getMeService = async (userId: string): Promise<UserProfileDto> => {
     throw AppError.forbidden('Account is deactivated');
   }
   return toUserProfileDto(user);
+};
+
+export const forgotPasswordService = async (
+  input: ForgotPasswordRequestDto,
+): Promise<MessageResponseDto> => {
+  const normalizedEmail = input.email.toLowerCase().trim();
+  const user = await findUserByEmail(normalizedEmail);
+
+  if (!user) {
+    throw AppError.notFound('No account exists for this email');
+  }
+
+  if (!user.isActive) {
+    throw AppError.forbidden('Account is deactivated');
+  }
+
+  await invalidateOtpsForEmail(normalizedEmail, OtpPurpose.PASSWORD_RESET);
+
+  const otp = generateOtpCode();
+  const otpHash = hashOtpCode(normalizedEmail, otp, env.jwtSecret);
+  const expiresAt = new Date(Date.now() + env.otp.expiresMinutes * MS_PER_MINUTE);
+
+  await createOtp({
+    email: normalizedEmail,
+    otpHash,
+    purpose: OtpPurpose.PASSWORD_RESET,
+    expiresAt,
+  });
+
+  try {
+    await sendPasswordResetOtpEmail({
+      to: user.email,
+      toName: user.name,
+      otp,
+      expiresMinutes: env.otp.expiresMinutes,
+    });
+  } catch (err: unknown) {
+    // Invalidate the stored OTP if delivery fails so no orphaned code remains.
+    await invalidateOtpsForEmail(normalizedEmail, OtpPurpose.PASSWORD_RESET);
+    logger.error({ email: normalizedEmail, err }, 'Password reset OTP email dispatch failed');
+    throw err;
+  }
+
+  return { message: FORGOT_PASSWORD_SENT_MESSAGE };
+};
+
+export const verifyOtpService = async (input: VerifyOtpRequestDto): Promise<MessageResponseDto> => {
+  const normalizedEmail = input.email.toLowerCase().trim();
+  const otpRecord = await validateActiveOtpAttempt(normalizedEmail, input.otp);
+  await markOtpVerified(otpRecord._id.toString());
+  return { message: 'Verification code verified' };
+};
+
+export const resetPasswordService = async (
+  input: ResetPasswordRequestDto,
+): Promise<MessageResponseDto> => {
+  const normalizedEmail = input.email.toLowerCase().trim();
+  validatePassword(input.newPassword);
+
+  const otpRecord = await validateActiveOtpAttempt(normalizedEmail, input.otp);
+  const user = await findUserByEmail(normalizedEmail);
+  if (!user) {
+    throw AppError.unauthorized('Invalid or expired verification code');
+  }
+  if (!user.isActive) {
+    throw AppError.forbidden('Account is deactivated');
+  }
+
+  const passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_SALT_ROUNDS);
+  await updateUserPassword(user._id.toString(), passwordHash);
+  await markOtpUsed(otpRecord._id.toString());
+
+  logger.info({ userId: user._id.toString() }, 'User password reset completed');
+  return { message: 'Password updated successfully' };
 };

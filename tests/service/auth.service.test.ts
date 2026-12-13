@@ -2,18 +2,28 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
 
+import { OtpPurpose } from '../../src/constants/otp';
 import { UserRole } from '../../src/constants/roles';
+import * as otpRepo from '../../src/repo/otp.repo';
 import * as userRepo from '../../src/repo/user.repo';
 import {
+  checkEmailAvailabilityService,
+  forgotPasswordService,
   getMeService,
   loginUserService,
   registerUserService,
+  resetPasswordService,
   signAuthToken,
   verifyAuthToken,
+  verifyOtpService,
 } from '../../src/service/auth.service';
+import * as emailService from '../../src/service/email.service';
 import { AppError } from '../../src/utils/AppError';
+import * as otpUtils from '../../src/utils/otp';
 
 jest.mock('../../src/repo/user.repo');
+jest.mock('../../src/repo/otp.repo');
+jest.mock('../../src/service/email.service');
 
 describe('auth service', () => {
   const now = new Date('2026-01-01T00:00:00.000Z');
@@ -227,5 +237,173 @@ describe('auth service', () => {
     jest.mocked(userRepo.findUserById).mockResolvedValueOnce(baseUser);
     const profile = await getMeService(baseUser._id.toString());
     expect(profile.email).toBe(baseUser.email);
+  });
+
+  it('forgotPasswordService rejects missing or inactive accounts, sends OTP for active accounts, and invalidates OTP on email failure', async () => {
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
+    await expect(forgotPasswordService({ email: 'missing@loglens.dev' })).rejects.toThrow(
+      'No account exists for this email',
+    );
+    expect(emailService.sendPasswordResetOtpEmail).not.toHaveBeenCalled();
+
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce({ ...baseUser, isActive: false });
+    await expect(forgotPasswordService({ email: baseUser.email })).rejects.toThrow(
+      'Account is deactivated',
+    );
+    expect(emailService.sendPasswordResetOtpEmail).not.toHaveBeenCalled();
+
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(baseUser);
+    jest.spyOn(otpUtils, 'generateOtpCode').mockReturnValue('482910');
+    jest.mocked(otpRepo.invalidateOtpsForEmail).mockResolvedValue();
+    jest.mocked(otpRepo.createOtp).mockResolvedValue({
+      _id: new Types.ObjectId(),
+      email: baseUser.email,
+      otpHash: 'hash',
+      purpose: OtpPurpose.PASSWORD_RESET,
+      expiresAt: new Date(Date.now() + 600_000),
+      attempts: 0,
+      verifiedAt: null,
+      usedAt: null,
+      createdAt: now,
+    });
+    jest.mocked(emailService.sendPasswordResetOtpEmail).mockResolvedValueOnce();
+
+    const okRes = await forgotPasswordService({ email: 'Dev@LogLens.dev' });
+    expect(okRes.message).toBe('Verification code sent to your email.');
+    expect(emailService.sendPasswordResetOtpEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: baseUser.email,
+        toName: baseUser.name,
+        otp: '482910',
+      }),
+    );
+
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(baseUser);
+    jest
+      .mocked(emailService.sendPasswordResetOtpEmail)
+      .mockRejectedValueOnce(new AppError(502, 'Delivery failed'));
+    await expect(forgotPasswordService({ email: baseUser.email })).rejects.toThrow(
+      'Delivery failed',
+    );
+    expect(otpRepo.invalidateOtpsForEmail).toHaveBeenCalledTimes(3);
+  });
+
+  it('verifyOtpService validates expiry, max attempts, mismatch, and success', async () => {
+    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce(null);
+    await expect(verifyOtpService({ email: baseUser.email, otp: '123456' })).rejects.toThrow(
+      'Invalid or expired verification code',
+    );
+
+    const expiredRecord: otpRepo.OtpRecord = {
+      _id: new Types.ObjectId(),
+      email: baseUser.email,
+      otpHash: otpUtils.hashOtpCode(baseUser.email, '123456', process.env.JWT_SECRET!),
+      purpose: OtpPurpose.PASSWORD_RESET,
+      expiresAt: new Date(Date.now() - 1000),
+      attempts: 0,
+      verifiedAt: null,
+      usedAt: null,
+      createdAt: now,
+    };
+    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce(expiredRecord);
+    await expect(verifyOtpService({ email: baseUser.email, otp: '123456' })).rejects.toThrow(
+      'Invalid or expired verification code',
+    );
+
+    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce({
+      ...expiredRecord,
+      expiresAt: new Date(Date.now() + 600_000),
+      attempts: 5,
+    });
+    await expect(verifyOtpService({ email: baseUser.email, otp: '123456' })).rejects.toThrow(
+      'Too many verification attempts',
+    );
+
+    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce({
+      ...expiredRecord,
+      expiresAt: new Date(Date.now() + 600_000),
+      attempts: 0,
+    });
+    jest.mocked(otpRepo.incrementOtpAttempts).mockResolvedValueOnce();
+    await expect(verifyOtpService({ email: baseUser.email, otp: '999999' })).rejects.toThrow(
+      'Invalid or expired verification code',
+    );
+    expect(otpRepo.incrementOtpAttempts).toHaveBeenCalledWith(expiredRecord._id.toString());
+
+    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce({
+      ...expiredRecord,
+      expiresAt: new Date(Date.now() + 600_000),
+      attempts: 0,
+    });
+    jest.mocked(otpRepo.markOtpVerified).mockResolvedValueOnce();
+    const verified = await verifyOtpService({ email: baseUser.email, otp: '123456' });
+    expect(verified).toEqual({ message: 'Verification code verified' });
+  });
+
+  it('resetPasswordService enforces password policy, OTP validity, active user, and marks OTP used', async () => {
+    const validOtpRecord: otpRepo.OtpRecord = {
+      _id: new Types.ObjectId(),
+      email: baseUser.email,
+      otpHash: otpUtils.hashOtpCode(baseUser.email, '123456', process.env.JWT_SECRET!),
+      purpose: OtpPurpose.PASSWORD_RESET,
+      expiresAt: new Date(Date.now() + 600_000),
+      attempts: 0,
+      verifiedAt: now,
+      usedAt: null,
+      createdAt: now,
+    };
+
+    await expect(
+      resetPasswordService({ email: baseUser.email, otp: '123456', newPassword: 'short' }),
+    ).rejects.toThrow('Password must be at least 8 characters long');
+
+    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce(validOtpRecord);
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
+    await expect(
+      resetPasswordService({
+        email: baseUser.email,
+        otp: '123456',
+        newPassword: 'NewPassword123!',
+      }),
+    ).rejects.toThrow('Invalid or expired verification code');
+
+    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce(validOtpRecord);
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce({ ...baseUser, isActive: false });
+    await expect(
+      resetPasswordService({
+        email: baseUser.email,
+        otp: '123456',
+        newPassword: 'NewPassword123!',
+      }),
+    ).rejects.toThrow('Account is deactivated');
+
+    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce(validOtpRecord);
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(baseUser);
+    jest.mocked(userRepo.updateUserPassword).mockResolvedValueOnce();
+    jest.mocked(otpRepo.markOtpUsed).mockResolvedValueOnce();
+
+    const res = await resetPasswordService({
+      email: baseUser.email,
+      otp: '123456',
+      newPassword: 'NewPassword123!',
+    });
+    expect(res).toEqual({ message: 'Password updated successfully' });
+    expect(userRepo.updateUserPassword).toHaveBeenCalledWith(
+      baseUser._id.toString(),
+      expect.any(String),
+    );
+    expect(otpRepo.markOtpUsed).toHaveBeenCalledWith(validOtpRecord._id.toString());
+  });
+
+  it('checkEmailAvailabilityService returns success for available email and throws 409 for existing email', async () => {
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
+    const available = await checkEmailAvailabilityService({ email: 'New@LogLens.dev' });
+    expect(available).toEqual({ message: 'Email is available' });
+    expect(userRepo.findUserByEmail).toHaveBeenCalledWith('new@loglens.dev');
+
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(baseUser);
+    await expect(checkEmailAvailabilityService({ email: baseUser.email })).rejects.toThrow(
+      'An account with this email already exists. Please try Sign in.',
+    );
   });
 });

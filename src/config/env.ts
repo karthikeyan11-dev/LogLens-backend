@@ -1,15 +1,35 @@
 import { z } from 'zod';
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  PORT: z.coerce.number().int().positive().default(4000),
-  MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
-  JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
-  JWT_EXPIRES_IN: z.string().min(1).default('1d'),
-  CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
-  MAX_UPLOAD_SIZE_MB: z.coerce.number().positive().default(10),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+    PORT: z.coerce.number().int().positive().default(4000),
+    MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
+    JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
+    JWT_EXPIRES_IN: z.string().min(1).default('1d'),
+    CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+    MAX_UPLOAD_SIZE_MB: z.coerce.number().positive().default(10),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    EMAIL_PROVIDER: z.enum(['brevo', 'console']).default('console'),
+    EMAIL_FROM_NAME: z.string().min(1).default('LogLens'),
+    EMAIL_FROM_ADDRESS: z.string().email().default('noreply@loglens.dev'),
+    BREVO_API_KEY: z.string().optional().default(''),
+    OTP_EXPIRES_MINUTES: z.coerce.number().int().positive().max(60).default(10),
+    OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().max(20).default(5),
+  })
+  .superRefine((data, ctx) => {
+    if (data.EMAIL_PROVIDER === 'brevo' && data.BREVO_API_KEY.trim().length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['BREVO_API_KEY'],
+        message: 'BREVO_API_KEY is required when EMAIL_PROVIDER is set to brevo',
+      });
+    }
+  });
+
+export type EmailProviderType = 'brevo' | 'console';
 
 export type AppEnv = {
   nodeEnv: 'development' | 'production' | 'test';
@@ -20,6 +40,16 @@ export type AppEnv = {
   corsOrigin: string;
   maxUploadSizeMb: number;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
+  email: {
+    provider: EmailProviderType;
+    fromName: string;
+    fromAddress: string;
+    brevoApiKey: string;
+  };
+  otp: {
+    expiresMinutes: number;
+    maxAttempts: number;
+  };
 };
 
 export const loadEnv = (source: NodeJS.ProcessEnv = process.env): AppEnv => {
@@ -40,6 +70,16 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env): AppEnv => {
     corsOrigin: parsed.data.CORS_ORIGIN,
     maxUploadSizeMb: parsed.data.MAX_UPLOAD_SIZE_MB,
     logLevel: parsed.data.LOG_LEVEL,
+    email: {
+      provider: parsed.data.EMAIL_PROVIDER,
+      fromName: parsed.data.EMAIL_FROM_NAME,
+      fromAddress: parsed.data.EMAIL_FROM_ADDRESS,
+      brevoApiKey: parsed.data.BREVO_API_KEY,
+    },
+    otp: {
+      expiresMinutes: parsed.data.OTP_EXPIRES_MINUTES,
+      maxAttempts: parsed.data.OTP_MAX_ATTEMPTS,
+    },
   };
 };
 

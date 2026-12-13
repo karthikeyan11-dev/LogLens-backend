@@ -8,6 +8,7 @@ import {
   findUserById,
   findUserWithPasswordByEmail,
   updateLastLogin,
+  updateUserPassword,
 } from '../../src/repo/user.repo';
 
 describe('user repo', () => {
@@ -93,6 +94,12 @@ describe('user repo', () => {
     expect(UserModel.updateOne).toHaveBeenCalledWith(
       { _id: 'user-1' },
       { $set: { lastLoginAt: expect.any(Date) } },
+    );
+
+    await updateUserPassword('user-1', 'new-hash');
+    expect(UserModel.updateOne).toHaveBeenCalledWith(
+      { _id: 'user-1' },
+      { $set: { passwordHash: 'new-hash' } },
     );
   });
 });
