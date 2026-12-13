@@ -47,10 +47,19 @@ export const createLogFile = async (input: CreateLogFileInput): Promise<LogFileR
     originalFilename: input.originalFilename,
     mimeType: input.mimeType,
     fileSizeBytes: input.fileSizeBytes,
-    processingStatus: ProcessingStatus.PROCESSING,
+    processingStatus: ProcessingStatus.PENDING,
   });
 
   return created.toObject() as unknown as LogFileRecord;
+};
+
+export const markLogFileProcessing = async (logFileId: string): Promise<void> => {
+  await LogFileModel.findByIdAndUpdate(logFileId, {
+    $set: {
+      processingStatus: ProcessingStatus.PROCESSING,
+      processingError: null,
+    },
+  }).exec();
 };
 
 export const markLogFileCompleted = async (

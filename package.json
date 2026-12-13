@@ -10,6 +10,8 @@
   "main": "dist/src/server.js",
   "scripts": {
     "dev": "nodemon --watch src --ext ts,json --exec tsx src/server.ts",
+    "worker": "tsx src/worker/index.ts",
+    "worker:dev": "nodemon --watch src --ext ts,json --exec tsx src/worker/index.ts",
     "build": "pnpm prepare:types && tsc -p tsconfig.build.json",
     "start": "node dist/src/server.js",
     "lint": "pnpm prepare:types && tsc --noEmit && eslint .",
@@ -34,6 +36,7 @@
     "@getbrevo/brevo": "^6.2.0",
     "@typegoose/typegoose": "^12.10.0",
     "bcrypt": "^6.0.0",
+    "bullmq": "^6.7.14",
     "cors": "^2.8.6",
     "dotenv": "^17.0.0",
     "express": "^4.21.2",

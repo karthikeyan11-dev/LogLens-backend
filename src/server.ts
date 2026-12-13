@@ -4,6 +4,8 @@ import { createApp } from './app';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import { env } from './config/env';
 import { connectRedis, disconnectRedis } from './config/redis';
+import { closeEmailQueue } from './queue/email.queue';
+import { closeLogProcessingQueue } from './queue/logProcessing.queue';
 import { logger } from './utils/logger';
 
 const startServer = async (): Promise<void> => {
@@ -18,7 +20,12 @@ const startServer = async (): Promise<void> => {
   const shutdown = (signal: string): void => {
     logger.warn({ signal }, 'Shutdown signal received, closing server');
     server.close(() => {
-      void Promise.all([disconnectDatabase(), disconnectRedis()])
+      void Promise.all([
+        closeEmailQueue(),
+        closeLogProcessingQueue(),
+        disconnectDatabase(),
+        disconnectRedis(),
+      ])
         .then(() => {
           logger.info('Graceful shutdown complete');
           process.exit(0);

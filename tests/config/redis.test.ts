@@ -2,6 +2,7 @@ import Redis from 'ioredis';
 
 import {
   connectRedis,
+  createBullConnection,
   createRedisConnection,
   disconnectRedis,
   getRedisClient,
@@ -55,6 +56,17 @@ describe('redis config', () => {
         maxRetriesPerRequest: null,
         retryStrategy: redisRetryStrategy,
         db: 2,
+      }),
+    );
+
+    const mockBull = createMockRedisInstance();
+    jest.mocked(Redis).mockImplementationOnce(() => mockBull as unknown as Redis);
+    expect(createBullConnection()).toBe(mockBull);
+    expect(Redis).toHaveBeenLastCalledWith(
+      process.env.REDIS_URL,
+      expect.objectContaining({
+        maxRetriesPerRequest: null,
+        retryStrategy: redisRetryStrategy,
       }),
     );
   });
