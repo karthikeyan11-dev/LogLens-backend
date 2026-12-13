@@ -52,6 +52,34 @@ describe('errorHandler middleware', () => {
     });
   });
 
+  it('handles Multer file size and upload errors', () => {
+    const { res, status, json } = createMockRes();
+    errorHandler(
+      { name: 'MulterError', code: 'LIMIT_FILE_SIZE', message: 'File too large' },
+      req,
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(413);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 413,
+      message: 'Uploaded file exceeds maximum allowed size',
+    });
+
+    const mock2 = createMockRes();
+    errorHandler(
+      { name: 'MulterError', code: 'LIMIT_UNEXPECTED_FILE', message: 'Unexpected field' },
+      req,
+      mock2.res,
+      next,
+    );
+    expect(mock2.status).toHaveBeenCalledWith(400);
+    expect(mock2.json).toHaveBeenCalledWith({
+      statusCode: 400,
+      message: 'Unexpected field',
+    });
+  });
+
   it('handles Mongo duplicate key error (code 11000)', () => {
     const { res, status, json } = createMockRes();
     errorHandler({ code: 11000 }, req, res, next);

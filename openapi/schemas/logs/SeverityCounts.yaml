@@ -1,0 +1,32 @@
+type: object
+additionalProperties: false
+required:
+  - error
+  - warn
+  - info
+  - debug
+  - trace
+  - fatal
+  - unknown
+properties:
+  error:
+    type: integer
+    minimum: 0
+  warn:
+    type: integer
+    minimum: 0
+  info:
+    type: integer
+    minimum: 0
+  debug:
+    type: integer
+    minimum: 0
+  trace:
+    type: integer
+    minimum: 0
+  fatal:
+    type: integer
+    minimum: 0
+  unknown:
+    type: integer
+    minimum: 0

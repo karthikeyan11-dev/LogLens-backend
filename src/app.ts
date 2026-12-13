@@ -24,6 +24,7 @@ type SpecPaths = Record<string, Record<string, SpecOperation>>;
 
 const HTTP_METHODS = new Set<HttpMethod>(['get', 'post', 'put', 'patch', 'delete']);
 const API_PREFIX = '/api';
+const BYTES_PER_MB = 1024 * 1024;
 
 export const createApp = (): Express => {
   const app = express();
@@ -55,6 +56,12 @@ export const createApp = (): Express => {
       apiSpec: apiSpecPath,
       validateRequests: true,
       validateResponses: true,
+      fileUploader: {
+        limits: {
+          fileSize: env.maxUploadSizeMb * BYTES_PER_MB,
+          files: 1,
+        },
+      },
       validateSecurity: {
         handlers: {
           bearerAuth: async (req) => {

@@ -13,6 +13,8 @@ tags:
     description: Service health and readiness endpoints
   - name: Auth
     description: User registration, login, password reset, and authenticated profile endpoints
+  - name: Logs
+    description: Log file upload, parsing, and investigation endpoints
 paths:
   /health:
     get:
@@ -335,6 +337,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /logs/upload:
+    post:
+      tags:
+        - Logs
+      summary: Upload and parse a log file
+      operationId: uploadLogFile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Log file uploaded and parsed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogFileSummary'
+        '400':
+          description: Validation error or missing/empty file
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Uploaded file exceeds maximum allowed size
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Unsupported file type or binary payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerAuth:
@@ -512,3 +571,101 @@ components:
           type: string
           minLength: 8
           maxLength: 72
+    SeverityCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+        - warn
+        - info
+        - debug
+        - trace
+        - fatal
+        - unknown
+      properties:
+        error:
+          type: integer
+          minimum: 0
+        warn:
+          type: integer
+          minimum: 0
+        info:
+          type: integer
+          minimum: 0
+        debug:
+          type: integer
+          minimum: 0
+        trace:
+          type: integer
+          minimum: 0
+        fatal:
+          type: integer
+          minimum: 0
+        unknown:
+          type: integer
+          minimum: 0
+    LogFileSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - originalFilename
+        - mimeType
+        - fileSizeBytes
+        - processingStatus
+        - processingError
+        - totalLineCount
+        - parsedEntryCount
+        - malformedLineCount
+        - severityCounts
+        - earliestTimestamp
+        - latestTimestamp
+        - processedAt
+        - createdAt
+      properties:
+        id:
+          type: string
+        originalFilename:
+          type: string
+        mimeType:
+          type: string
+        fileSizeBytes:
+          type: integer
+          minimum: 0
+        processingStatus:
+          type: string
+          enum:
+            - PENDING
+            - PROCESSING
+            - COMPLETED
+            - COMPLETED_WITH_ERRORS
+            - FAILED
+        processingError:
+          type: string
+          nullable: true
+        totalLineCount:
+          type: integer
+          minimum: 0
+        parsedEntryCount:
+          type: integer
+          minimum: 0
+        malformedLineCount:
+          type: integer
+          minimum: 0
+        severityCounts:
+          $ref: '#/components/schemas/SeverityCounts'
+        earliestTimestamp:
+          type: string
+          format: date-time
+          nullable: true
+        latestTimestamp:
+          type: string
+          format: date-time
+          nullable: true
+        processedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
