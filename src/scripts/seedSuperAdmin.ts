@@ -4,6 +4,7 @@ import bcrypt from 'bcrypt';
 import { z } from 'zod';
 
 import { connectDatabase, disconnectDatabase } from '../config/database';
+import { BCRYPT_MAX_PASSWORD_BYTES, BCRYPT_SALT_ROUNDS } from '../constants/auth';
 import { UserRole } from '../constants/roles';
 import { createUser, findUserByEmail } from '../repo/user.repo';
 import { logger } from '../utils/logger';
@@ -13,9 +14,6 @@ const seedSchema = z.object({
   SUPER_ADMIN_PASSWORD: z.string().min(8),
   SUPER_ADMIN_NAME: z.string().trim().min(2).max(120).default('Super Admin'),
 });
-
-const BCRYPT_SALT_ROUNDS = 12;
-const BCRYPT_MAX_PASSWORD_BYTES = 72;
 
 export const seedSuperAdmin = async (
   source: NodeJS.ProcessEnv = process.env,

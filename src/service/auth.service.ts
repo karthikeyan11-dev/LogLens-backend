@@ -2,6 +2,15 @@ import bcrypt from 'bcrypt';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 
 import { env } from '../config/env';
+import {
+  BCRYPT_MAX_PASSWORD_BYTES,
+  BCRYPT_SALT_ROUNDS,
+  FORGOT_PASSWORD_SENT_MESSAGE,
+  MAX_NAME_LENGTH,
+  MIN_NAME_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  MS_PER_MINUTE,
+} from '../constants/auth';
 import { OtpPurpose } from '../constants/otp';
 import { UserRole } from '../constants/roles';
 import type {
@@ -44,14 +53,6 @@ import {
   verifyOtpHash,
 } from '../utils/otp';
 import { sendPasswordResetOtpEmail } from './email.service';
-
-const BCRYPT_SALT_ROUNDS = 12;
-const BCRYPT_MAX_PASSWORD_BYTES = 72;
-const MIN_PASSWORD_LENGTH = 8;
-const MIN_NAME_LENGTH = 2;
-const MAX_NAME_LENGTH = 120;
-const MS_PER_MINUTE = 60_000;
-const FORGOT_PASSWORD_SENT_MESSAGE = 'Verification code sent to your email.';
 
 export type JwtTokenPayload = {
   sub: string;

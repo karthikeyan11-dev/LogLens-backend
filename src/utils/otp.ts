@@ -1,8 +1,6 @@
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
-const OTP_MIN = 100_000;
-const OTP_MAX = 1_000_000;
-const RESET_TOKEN_BYTES = 32;
+import { OTP_MAX, OTP_MIN, RESET_TOKEN_BYTES } from '../constants/otp';
 
 export const generateOtpCode = (): string => randomInt(OTP_MIN, OTP_MAX).toString();
 

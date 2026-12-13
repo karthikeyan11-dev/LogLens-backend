@@ -1,4 +1,4 @@
-import { ProcessingStatus } from '../../src/constants/log';
+import { LogSeverity, ProcessingStatus } from '../../src/constants/log';
 import { parseLogContent } from '../../src/service/logParser.service';
 
 describe('logParser.service', () => {
@@ -70,7 +70,11 @@ describe('logParser.service', () => {
       '{bad json',
       'Dec 13 10:05:00 app01 WARN: Disk space at 90%',
       'Dec 13 10:05:10 app01 Daemon started',
+      'Dec 13 08:07:01 prod-api-01 nginx WARN: upstream timed out (110: Connection timed out)',
+      'Dec 13 08:07:02 prod-api-01 nginx[1234]: Connection reset by peer',
       'Xyz 99 99:99:99 app01 Invalid syslog date',
+      'Dec 13 25:00:00 app01 Invalid syslog hour',
+      'Feb 30 10:00:00 app01 Rollover syslog date',
       '2026-99-99T10:00:00Z ERROR Invalid ISO date',
       '2026-12-13T10:06:00Z Unclassified timestamped event',
       'completely unrecognized raw garbage line',
@@ -82,8 +86,14 @@ describe('logParser.service', () => {
     const result = parseLogContent(raw);
 
     expect(result.processingStatus).toBe(ProcessingStatus.COMPLETED_WITH_ERRORS);
-    expect(result.malformedLineCount).toBe(7);
-    expect(result.parsedEntryCount).toBe(12);
+    expect(result.malformedLineCount).toBe(9);
+    expect(result.parsedEntryCount).toBe(14);
+    const nginxWarn = result.entries.find((e) => e.logger === 'nginx');
+    expect(nginxWarn?.severity).toBe(LogSeverity.WARN);
+    expect(nginxWarn?.message).toBe('upstream timed out (110: Connection timed out)');
+    const nginxPid = result.entries.find((e) => e.logger === 'nginx[1234]');
+    expect(nginxPid?.severity).toBe(LogSeverity.UNKNOWN);
+    expect(nginxPid?.message).toBe('Connection reset by peer');
     expect(result.entries.find((e) => e.rawContent === '{bad json')?.parseErrorReason).toBe(
       'Invalid JSON log line',
     );
@@ -92,5 +102,33 @@ describe('logParser.service', () => {
         ?.isMalformed,
     ).toBe(true);
     expect(result.entries.at(-1)?.message).toBe('Indented new entry starts fresh');
+  });
+
+  it('parses syslog timestamps explicitly as UTC regardless of server TZ and preserves mixed min/max bounds', () => {
+    const previousTz = process.env.TZ;
+    const year = new Date().getUTCFullYear();
+    const mixed = [
+      `${year}-12-13T08:00:00.120Z INFO [Bootstrap] Started`,
+      'Dec 13 08:07:01 prod-api-01 nginx WARN: upstream timed out',
+      `${year}-12-13T08:09:30.000Z INFO [Shutdown] Stopped`,
+    ].join('\n');
+
+    try {
+      process.env.TZ = 'Asia/Kolkata';
+      const istResult = parseLogContent(mixed);
+      process.env.TZ = 'America/New_York';
+      const nyResult = parseLogContent(mixed);
+
+      expect(istResult.entries[1]?.timestamp?.toISOString()).toBe(`${year}-12-13T08:07:01.000Z`);
+      expect(nyResult.entries[1]?.timestamp?.toISOString()).toBe(`${year}-12-13T08:07:01.000Z`);
+      expect(istResult.earliestTimestamp?.toISOString()).toBe(`${year}-12-13T08:00:00.120Z`);
+      expect(istResult.latestTimestamp?.toISOString()).toBe(`${year}-12-13T08:09:30.000Z`);
+    } finally {
+      if (previousTz === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = previousTz;
+      }
+    }
   });
 });

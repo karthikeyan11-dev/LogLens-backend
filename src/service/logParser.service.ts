@@ -1,4 +1,14 @@
 import { LogSeverity, ProcessingStatus } from '../constants/log';
+import {
+  CONTINUATION_REGEX,
+  FINGERPRINT_SEVERITIES,
+  ISO_LINE_REGEX,
+  PINO_LEVEL_MAP,
+  SEVERITY_ALIAS_MAP,
+  SEVERITY_FIRST_REGEX,
+  SYSLOG_LINE_REGEX,
+  SYSLOG_MONTH_INDEX,
+} from '../constants/logParser';
 import { computeErrorFingerprint, normalizeLogMessage } from '../utils/logNormalization';
 
 export type ParsedLogEntryInput = {
@@ -38,51 +48,32 @@ export type ParsedLogResult = {
   processingStatus: ProcessingStatus;
 };
 
-const SEVERITY_ALIAS_MAP: Record<string, LogSeverity> = {
-  FATAL: LogSeverity.FATAL,
-  CRITICAL: LogSeverity.FATAL,
-  CRIT: LogSeverity.FATAL,
-  ERROR: LogSeverity.ERROR,
-  ERR: LogSeverity.ERROR,
-  WARN: LogSeverity.WARN,
-  WARNING: LogSeverity.WARN,
-  INFO: LogSeverity.INFO,
-  DEBUG: LogSeverity.DEBUG,
-  TRACE: LogSeverity.TRACE,
-};
-
-const PINO_LEVEL_MAP: Record<number, LogSeverity> = {
-  10: LogSeverity.TRACE,
-  20: LogSeverity.DEBUG,
-  30: LogSeverity.INFO,
-  40: LogSeverity.WARN,
-  50: LogSeverity.ERROR,
-  60: LogSeverity.FATAL,
-};
-
-const FINGERPRINT_SEVERITIES = new Set<LogSeverity>([
-  LogSeverity.ERROR,
-  LogSeverity.FATAL,
-  LogSeverity.WARN,
-]);
-
-const ISO_LINE_REGEX =
-  /^\[?(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)\]?\s+(?:\[?(FATAL|CRITICAL|CRIT|ERROR|ERR|WARN|WARNING|INFO|DEBUG|TRACE)\]?)?(?:\s*\[([^\]]+)\])?(?:\s*\(([^)]+)\))?\s*(?:[:-]\s*)?(.*)$/i;
-
-const SYSLOG_LINE_REGEX =
-  /^([A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+(?:\S+\s+)?(?:\[?(FATAL|CRITICAL|CRIT|ERROR|ERR|WARN|WARNING|INFO|DEBUG|TRACE)\]?[:\s-]+)?(.*)$/;
-
-const SEVERITY_FIRST_REGEX =
-  /^\[?(FATAL|CRITICAL|CRIT|ERROR|ERR|WARN|WARNING|INFO|DEBUG|TRACE)\]?(?:\s*\[([^\]]+)\])?(?:\s*\(([^)]+)\))?\s*(?:[:-]\s+|\s+)(.+)$/i;
-
-const CONTINUATION_REGEX =
-  /^(?:\s+\S|Caused by:|Traceback \(most recent call last\):|\.\.\.\s+\d+\s+more|---\s+End of inner exception)/;
-
 const mapSeverityToken = (rawToken: string | undefined): LogSeverity => {
   if (!rawToken) {
     return LogSeverity.UNKNOWN;
   }
   return SEVERITY_ALIAS_MAP[rawToken.toUpperCase()] ?? LogSeverity.UNKNOWN;
+};
+
+const parseSyslogTimestampUtc = (rawSyslogTs: string): Date | null => {
+  const parts = rawSyslogTs.trim().split(/\s+/);
+  const month = SYSLOG_MONTH_INDEX[String(parts[0])];
+  const day = Number(parts[1]);
+  const timeParts = String(parts[2]).split(':');
+  const hour = Number(timeParts[0]);
+  const minute = Number(timeParts[1]);
+  const second = Number(timeParts[2]);
+
+  if (month === undefined || hour > 23 || minute > 59 || second > 59) {
+    return null;
+  }
+
+  const year = new Date().getUTCFullYear();
+  const date = new Date(Date.UTC(year, month, day, hour, minute, second));
+  if (date.getUTCMonth() !== month || date.getUTCDate() !== day) {
+    return null;
+  }
+  return date;
 };
 
 const parseTimestampValue = (raw: unknown): Date | null => {
@@ -258,9 +249,10 @@ const tryParseTextLine = (
 
   const syslogMatch = SYSLOG_LINE_REGEX.exec(trimmedLine);
   if (syslogMatch) {
-    const [, rawTs, rawSev, rawMsg] = syslogMatch;
-    const currentYear = new Date().getUTCFullYear();
-    const timestamp = parseTimestampValue(`${currentYear} ${rawTs}`);
+    const [, rawTs, sevDirect, loggerWithSev, sevAfterLogger, loggerOnly, rawMsg] = syslogMatch;
+    const timestamp = parseSyslogTimestampUtc(String(rawTs));
+    const rawSev = sevDirect ?? sevAfterLogger;
+    const logger = loggerWithSev ?? loggerOnly ?? null;
     const severity = mapSeverityToken(rawSev);
     const message = String(rawMsg).trim();
     if (timestamp && message.length > 0) {
@@ -273,7 +265,7 @@ const tryParseTextLine = (
         rawSeverity: rawSev ?? null,
         message,
         rawContent: rawLine,
-        logger: null,
+        logger,
         thread: null,
         normalizedMessage,
         fingerprint,

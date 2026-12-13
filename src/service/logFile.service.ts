@@ -1,5 +1,6 @@
 import path from 'node:path';
 
+import { ALLOWED_LOG_EXTENSIONS, LOG_BINARY_SAMPLE_BYTES } from '../constants/log';
 import type { LogFileSummaryDto } from '../dto/logs/log.dto';
 import { insertLogEntriesBatch } from '../repo/logEntry.repo';
 import { createLogFile, markLogFileCompleted, markLogFileFailed } from '../repo/logFile.repo';
@@ -7,8 +8,6 @@ import { toLogFileSummaryDto } from '../transformer/logFile.transformer';
 import { AppError } from '../utils/AppError';
 import { logger } from '../utils/logger';
 import { parseLogContent } from './logParser.service';
-
-const ALLOWED_EXTENSIONS = new Set(['.log', '.txt']);
 
 export type UploadedLogFileInput = {
   readonly originalname: string;
@@ -23,7 +22,7 @@ export type UploadAndParseLogFileParams = {
 };
 
 const isBinaryBuffer = (buffer: Buffer): boolean => {
-  const sampleLength = Math.min(buffer.length, 8192);
+  const sampleLength = Math.min(buffer.length, LOG_BINARY_SAMPLE_BYTES);
   for (let i = 0; i < sampleLength; i += 1) {
     if (buffer[i] === 0) {
       return true;
@@ -43,7 +42,7 @@ const validateUploadedLogFile = (file: UploadedLogFileInput | undefined): Upload
   }
 
   const ext = path.extname(sanitizedName).toLowerCase();
-  if (!ALLOWED_EXTENSIONS.has(ext)) {
+  if (!ALLOWED_LOG_EXTENSIONS.has(ext)) {
     throw AppError.unsupportedMediaType('Only .log and .txt files are supported');
   }
 

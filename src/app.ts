@@ -9,6 +9,7 @@ import pinoHttp from 'pino-http';
 import swaggerUi from 'swagger-ui-express';
 
 import { env } from './config/env';
+import { API_PREFIX, BYTES_PER_MB, HTTP_METHODS, type HttpMethod } from './constants/app';
 import { authenticate } from './middleware/authenticate';
 import { errorHandler } from './middleware/errorHandler';
 import { notFound } from './middleware/notFound';
@@ -18,13 +19,8 @@ import * as handlers from './route';
 import { roleRegistry } from './route';
 import { logger } from './utils/logger';
 
-type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
 type SpecOperation = { operationId?: string };
 type SpecPaths = Record<string, Record<string, SpecOperation>>;
-
-const HTTP_METHODS = new Set<HttpMethod>(['get', 'post', 'put', 'patch', 'delete']);
-const API_PREFIX = '/api';
-const BYTES_PER_MB = 1024 * 1024;
 
 export const createApp = (): Express => {
   const app = express();
