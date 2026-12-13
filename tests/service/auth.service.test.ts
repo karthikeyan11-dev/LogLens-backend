@@ -263,6 +263,8 @@ describe('auth service', () => {
       expiresAt: new Date(Date.now() + 600_000),
       attempts: 0,
       verifiedAt: null,
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
       usedAt: null,
       createdAt: now,
     });
@@ -302,6 +304,8 @@ describe('auth service', () => {
       expiresAt: new Date(Date.now() - 1000),
       attempts: 0,
       verifiedAt: null,
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
       usedAt: null,
       createdAt: now,
     };
@@ -335,13 +339,23 @@ describe('auth service', () => {
       expiresAt: new Date(Date.now() + 600_000),
       attempts: 0,
     });
-    jest.mocked(otpRepo.markOtpVerified).mockResolvedValueOnce();
+    const fakeToken = 'a'.repeat(64);
+    jest.spyOn(otpUtils, 'generateResetToken').mockReturnValueOnce(fakeToken);
+    jest.mocked(otpRepo.storeVerifiedResetToken).mockResolvedValueOnce();
+
     const verified = await verifyOtpService({ email: baseUser.email, otp: '123456' });
-    expect(verified).toEqual({ message: 'Verification code verified' });
+    expect(verified).toEqual({ message: 'Verification code verified', resetToken: fakeToken });
+    expect(otpRepo.storeVerifiedResetToken).toHaveBeenCalledWith(
+      expiredRecord._id.toString(),
+      otpUtils.hashResetToken(fakeToken, process.env.JWT_SECRET!),
+      expect.any(Date),
+    );
   });
 
-  it('resetPasswordService enforces password policy, OTP validity, active user, and marks OTP used', async () => {
-    const validOtpRecord: otpRepo.OtpRecord = {
+  it('resetPasswordService enforces reset token verification, expiry, replay/concurrency protection, and active user', async () => {
+    const token = 'b'.repeat(64);
+    const tokenHash = otpUtils.hashResetToken(token, process.env.JWT_SECRET!);
+    const claimedRecord: otpRepo.OtpRecord = {
       _id: new Types.ObjectId(),
       email: baseUser.email,
       otpHash: otpUtils.hashOtpCode(baseUser.email, '123456', process.env.JWT_SECRET!),
@@ -349,50 +363,61 @@ describe('auth service', () => {
       expiresAt: new Date(Date.now() + 600_000),
       attempts: 0,
       verifiedAt: now,
-      usedAt: null,
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+      usedAt: now,
       createdAt: now,
     };
 
-    await expect(
-      resetPasswordService({ email: baseUser.email, otp: '123456', newPassword: 'short' }),
-    ).rejects.toThrow('Password must be at least 8 characters long');
+    await expect(resetPasswordService({ resetToken: token, newPassword: 'short' })).rejects.toThrow(
+      'Password must be at least 8 characters long',
+    );
 
-    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce(validOtpRecord);
+    jest.mocked(otpRepo.consumeResetTokenAtomically).mockResolvedValueOnce(null);
+    await expect(
+      resetPasswordService({ resetToken: token, newPassword: 'NewPassword123!' }),
+    ).rejects.toThrow('Invalid or expired reset token');
+    expect(otpRepo.consumeResetTokenAtomically).toHaveBeenCalledWith(
+      tokenHash,
+      OtpPurpose.PASSWORD_RESET,
+      expect.any(Date),
+    );
+
+    jest.mocked(otpRepo.consumeResetTokenAtomically).mockResolvedValueOnce(claimedRecord);
     jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
     await expect(
-      resetPasswordService({
-        email: baseUser.email,
-        otp: '123456',
-        newPassword: 'NewPassword123!',
-      }),
-    ).rejects.toThrow('Invalid or expired verification code');
+      resetPasswordService({ resetToken: token, newPassword: 'NewPassword123!' }),
+    ).rejects.toThrow('Invalid or expired reset token');
 
-    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce(validOtpRecord);
+    jest.mocked(otpRepo.consumeResetTokenAtomically).mockResolvedValueOnce(claimedRecord);
     jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce({ ...baseUser, isActive: false });
     await expect(
-      resetPasswordService({
-        email: baseUser.email,
-        otp: '123456',
-        newPassword: 'NewPassword123!',
-      }),
+      resetPasswordService({ resetToken: token, newPassword: 'NewPassword123!' }),
     ).rejects.toThrow('Account is deactivated');
 
-    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce(validOtpRecord);
+    // Simulate concurrent reset calls with the same token: only the first atomic claim succeeds.
+    jest
+      .mocked(otpRepo.consumeResetTokenAtomically)
+      .mockResolvedValueOnce(claimedRecord)
+      .mockResolvedValueOnce(null);
     jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(baseUser);
     jest.mocked(userRepo.updateUserPassword).mockResolvedValueOnce();
-    jest.mocked(otpRepo.markOtpUsed).mockResolvedValueOnce();
 
-    const res = await resetPasswordService({
-      email: baseUser.email,
-      otp: '123456',
-      newPassword: 'NewPassword123!',
+    const [firstResult, secondResult] = await Promise.allSettled([
+      resetPasswordService({ resetToken: token, newPassword: 'NewPassword123!' }),
+      resetPasswordService({ resetToken: token, newPassword: 'NewPassword123!' }),
+    ]);
+
+    expect(firstResult).toEqual({
+      status: 'fulfilled',
+      value: { message: 'Password updated successfully' },
     });
-    expect(res).toEqual({ message: 'Password updated successfully' });
+    expect(secondResult.status).toBe('rejected');
+    expect(userRepo.updateUserPassword).toHaveBeenCalledTimes(1);
     expect(userRepo.updateUserPassword).toHaveBeenCalledWith(
       baseUser._id.toString(),
       expect.any(String),
     );
-    expect(otpRepo.markOtpUsed).toHaveBeenCalledWith(validOtpRecord._id.toString());
   });
 
   it('checkEmailAvailabilityService returns success for available email and throws 409 for existing email', async () => {

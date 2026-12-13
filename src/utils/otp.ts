@@ -1,7 +1,8 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
 const OTP_MIN = 100_000;
 const OTP_MAX = 1_000_000;
+const RESET_TOKEN_BYTES = 32;
 
 export const generateOtpCode = (): string => randomInt(OTP_MIN, OTP_MAX).toString();
 
@@ -24,3 +25,8 @@ export const verifyOtpHash = (
   }
   return timingSafeEqual(candidateBuf, expectedBuf);
 };
+
+export const generateResetToken = (): string => randomBytes(RESET_TOKEN_BYTES).toString('hex');
+
+export const hashResetToken = (token: string, secret: string): string =>
+  createHmac('sha256', secret).update(token.trim()).digest('hex');

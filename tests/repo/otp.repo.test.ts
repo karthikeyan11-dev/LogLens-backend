@@ -3,23 +3,29 @@ import { Types } from 'mongoose';
 import { OtpPurpose } from '../../src/constants/otp';
 import { OtpModel } from '../../src/model/otp.model';
 import {
+  consumeResetTokenAtomically,
   createOtp,
   findLatestActiveOtp,
   incrementOtpAttempts,
   invalidateOtpsForEmail,
-  markOtpUsed,
-  markOtpVerified,
+  storeVerifiedResetToken,
 } from '../../src/repo/otp.repo';
 
 describe('otp repo', () => {
-  it('invalidateOtpsForEmail marks unused OTPs as used', async () => {
+  it('invalidateOtpsForEmail marks unused OTPs as used and clears reset token fields', async () => {
     const exec = jest.fn().mockResolvedValue({});
     jest.spyOn(OtpModel, 'updateMany').mockReturnValue({ exec } as never);
 
     await invalidateOtpsForEmail('  DEV@LogLens.dev ', OtpPurpose.PASSWORD_RESET);
     expect(OtpModel.updateMany).toHaveBeenCalledWith(
       { email: 'dev@loglens.dev', purpose: OtpPurpose.PASSWORD_RESET, usedAt: null },
-      { $set: { usedAt: expect.any(Date) } },
+      {
+        $set: {
+          usedAt: expect.any(Date),
+          resetTokenHash: null,
+          resetTokenExpiresAt: null,
+        },
+      },
     );
   });
 
@@ -36,6 +42,8 @@ describe('otp repo', () => {
       expiresAt,
       attempts: 0,
       verifiedAt: null,
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
       usedAt: null,
       createdAt: now,
     } as never);
@@ -55,6 +63,8 @@ describe('otp repo', () => {
       expiresAt,
       attempts: 0,
       verifiedAt: null,
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
       usedAt: null,
       createdAt: now,
     });
@@ -76,23 +86,59 @@ describe('otp repo', () => {
     expect(sort).toHaveBeenCalledWith({ createdAt: -1 });
   });
 
-  it('incrementOtpAttempts, markOtpVerified, and markOtpUsed update OTP state', async () => {
+  it('incrementOtpAttempts and storeVerifiedResetToken update OTP state', async () => {
     const exec = jest.fn().mockResolvedValue({});
     jest.spyOn(OtpModel, 'updateOne').mockReturnValue({ exec });
 
     await incrementOtpAttempts('otp-1');
     expect(OtpModel.updateOne).toHaveBeenCalledWith({ _id: 'otp-1' }, { $inc: { attempts: 1 } });
 
-    await markOtpVerified('otp-1');
+    const tokenExpiry = new Date(Date.now() + 600_000);
+    await storeVerifiedResetToken('otp-1', 'token-hash', tokenExpiry);
     expect(OtpModel.updateOne).toHaveBeenCalledWith(
       { _id: 'otp-1' },
-      { $set: { verifiedAt: expect.any(Date) } },
+      {
+        $set: {
+          verifiedAt: expect.any(Date),
+          resetTokenHash: 'token-hash',
+          resetTokenExpiresAt: tokenExpiry,
+        },
+      },
+    );
+  });
+
+  it('consumeResetTokenAtomically atomically claims valid reset token and clears token hash', async () => {
+    const now = new Date();
+    const exec = jest.fn().mockResolvedValueOnce(null);
+    const lean = jest.fn().mockReturnValue({ exec });
+    jest.spyOn(OtpModel, 'findOneAndUpdate').mockReturnValue({ lean });
+
+    const res = await consumeResetTokenAtomically('token-hash', OtpPurpose.PASSWORD_RESET, now);
+    expect(res).toBeNull();
+    expect(OtpModel.findOneAndUpdate).toHaveBeenCalledWith(
+      {
+        resetTokenHash: 'token-hash',
+        purpose: OtpPurpose.PASSWORD_RESET,
+        usedAt: null,
+        verifiedAt: { $ne: null },
+        expiresAt: { $gt: now },
+        resetTokenExpiresAt: { $gt: now },
+      },
+      {
+        $set: {
+          usedAt: now,
+          resetTokenHash: null,
+          resetTokenExpiresAt: null,
+        },
+      },
+      { new: true },
     );
 
-    await markOtpUsed('otp-1');
-    expect(OtpModel.updateOne).toHaveBeenCalledWith(
-      { _id: 'otp-1' },
-      { $set: { usedAt: expect.any(Date) } },
-    );
+    const execDefault = jest.fn().mockResolvedValueOnce(null);
+    jest.spyOn(OtpModel, 'findOneAndUpdate').mockReturnValue({
+      lean: jest.fn().mockReturnValue({ exec: execDefault }),
+    });
+    await consumeResetTokenAtomically('token-hash-2', OtpPurpose.PASSWORD_RESET);
+    expect(execDefault).toHaveBeenCalled();
   });
 });

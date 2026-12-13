@@ -9,6 +9,7 @@ import { OtpPurpose } from '../constants/otp';
   },
 })
 @index({ email: 1, purpose: 1, createdAt: -1 })
+@index({ resetTokenHash: 1, purpose: 1 })
 // MongoDB TTL index automatically purges expired OTP documents.
 @index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
 export class Otp {
@@ -34,6 +35,12 @@ export class Otp {
 
   @prop({ default: null, type: () => Date })
   public verifiedAt!: Date | null;
+
+  @prop({ default: null, type: () => String })
+  public resetTokenHash!: string | null;
+
+  @prop({ default: null, type: () => Date })
+  public resetTokenExpiresAt!: Date | null;
 
   @prop({ default: null, type: () => Date })
   public usedAt!: Date | null;

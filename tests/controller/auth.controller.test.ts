@@ -138,7 +138,7 @@ describe('auth controller', () => {
   });
 
   it('verifyOtp returns 200 and forwards errors', async () => {
-    const msg = { message: 'Verified' };
+    const msg = { message: 'Verified', resetToken: 'a'.repeat(64) };
     jest.mocked(authService.verifyOtpService).mockResolvedValueOnce(msg);
     const { res, status, json } = createRes<'verifyOtp'>();
     const next = jest.fn();
@@ -168,7 +168,7 @@ describe('auth controller', () => {
 
     await resetPassword(
       {
-        body: { email: 'dev@loglens.dev', otp: '123456', newPassword: 'NewPassword123!' },
+        body: { resetToken: 'a'.repeat(64), newPassword: 'NewPassword123!' },
       } as TypedRequest['resetPassword'],
       res,
       next,
@@ -179,7 +179,7 @@ describe('auth controller', () => {
     jest.mocked(authService.resetPasswordService).mockRejectedValueOnce(new Error('fail'));
     await resetPassword(
       {
-        body: { email: 'dev@loglens.dev', otp: '123456', newPassword: 'NewPassword123!' },
+        body: { resetToken: 'a'.repeat(64), newPassword: 'NewPassword123!' },
       } as TypedRequest['resetPassword'],
       res,
       next,

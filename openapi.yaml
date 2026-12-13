@@ -258,11 +258,11 @@ paths:
               $ref: '#/components/schemas/VerifyOtpRequest'
       responses:
         '200':
-          description: OTP verified
+          description: OTP verified and short-lived reset token issued
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessageResponse'
+                $ref: '#/components/schemas/VerifyOtpResponse'
         '400':
           description: Validation error
           content:
@@ -291,7 +291,7 @@ paths:
     post:
       tags:
         - Auth
-      summary: Reset password using verified OTP
+      summary: Reset password using verified reset token
       operationId: resetPassword
       security: []
       requestBody:
@@ -314,19 +314,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Invalid or expired OTP
+          description: Invalid or expired reset token
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
           description: Account is deactivated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '429':
-          description: Too many verification attempts
           content:
             application/json:
               schema:
@@ -550,23 +544,29 @@ components:
           pattern: ^\d{6}$
           minLength: 6
           maxLength: 6
+    VerifyOtpResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - resetToken
+      properties:
+        message:
+          type: string
+        resetToken:
+          type: string
     ResetPasswordRequest:
       type: object
       additionalProperties: false
       required:
-        - email
-        - otp
+        - resetToken
         - newPassword
       properties:
-        email:
+        resetToken:
           type: string
-          format: email
-          maxLength: 254
-        otp:
-          type: string
-          pattern: ^\d{6}$
-          minLength: 6
-          maxLength: 6
+          pattern: ^[0-9a-f]{64}$
+          minLength: 64
+          maxLength: 64
         newPassword:
           type: string
           minLength: 8
