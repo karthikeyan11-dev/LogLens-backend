@@ -13,6 +13,8 @@ describe('AppError', () => {
     expect(AppError.notFound().statusCode).toBe(404);
     expect(AppError.conflict().statusCode).toBe(409);
     expect(AppError.conflict('Duplicate email').message).toBe('Duplicate email');
+    expect(AppError.tooManyRequests().statusCode).toBe(429);
+    expect(AppError.tooManyRequests('Slow down').message).toBe('Slow down');
     expect(new AppError(422, 'Unprocessable').errors).toEqual([]);
   });
 });

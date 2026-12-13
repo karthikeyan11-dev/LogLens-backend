@@ -1,0 +1,37 @@
+post:
+  tags:
+    - Auth
+  summary: Check whether an email address is available for registration
+  operationId: checkEmail
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../schemas/auth/CheckEmailRequest.yaml
+  responses:
+    '200':
+      description: Email is available for registration
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/MessageResponse.yaml
+    '400':
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '409':
+      description: Account already exists for this email
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

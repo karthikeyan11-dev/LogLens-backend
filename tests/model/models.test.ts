@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 
 import { LogSeverity, ProcessingStatus } from '../../src/constants/log';
+import { OtpPurpose } from '../../src/constants/otp';
 import { UserRole } from '../../src/constants/roles';
 import {
   ErrorGroup,
@@ -9,6 +10,8 @@ import {
   LogEntryModel,
   LogFile,
   LogFileModel,
+  Otp,
+  OtpModel,
   SeverityCounts,
   User,
   UserModel,
@@ -21,6 +24,7 @@ describe('Typegoose models', () => {
     expect(SeverityCounts).toBeDefined();
     expect(LogEntry).toBeDefined();
     expect(ErrorGroup).toBeDefined();
+    expect(Otp).toBeDefined();
   });
   it('configures UserModel collection, defaults, and passwordHash select: false', () => {
     expect(UserModel.collection.name).toBe('users');
@@ -98,5 +102,20 @@ describe('Typegoose models', () => {
     expect(group.firstSeenAt).toBeNull();
     expect(group.lastSeenAt).toBeNull();
     expect(group.validateSync()).toBeUndefined();
+  });
+
+  it('configures OtpModel collection, defaults, and TTL expiration field', () => {
+    expect(OtpModel.collection.name).toBe('otps');
+
+    const otpDoc = new OtpModel({
+      email: 'Dev@LogLens.dev',
+      otpHash: 'hash',
+      expiresAt: new Date(Date.now() + 600_000),
+    });
+    expect(otpDoc.purpose).toBe(OtpPurpose.PASSWORD_RESET);
+    expect(otpDoc.attempts).toBe(0);
+    expect(otpDoc.verifiedAt).toBeNull();
+    expect(otpDoc.usedAt).toBeNull();
+    expect(otpDoc.validateSync()).toBeUndefined();
   });
 });

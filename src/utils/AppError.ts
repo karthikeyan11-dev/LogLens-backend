@@ -29,4 +29,8 @@ export class AppError extends Error {
   public static conflict(message = 'Conflict'): AppError {
     return new AppError(409, message);
   }
+
+  public static tooManyRequests(message = 'Too many requests'): AppError {
+    return new AppError(429, message);
+  }
 }

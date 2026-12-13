@@ -1,12 +1,29 @@
 import { UserRole } from '../../src/constants/roles';
-import { getMe, loginUser, registerUser } from '../../src/controller/auth.controller';
+import {
+  checkEmail,
+  forgotPassword,
+  getMe,
+  loginUser,
+  registerUser,
+  resetPassword,
+  verifyOtp,
+} from '../../src/controller/auth.controller';
 import * as authService from '../../src/service/auth.service';
 import type { TypedRequest } from '../../src/types/api';
 import type { TypedResponse } from '../../src/types/express';
 
 jest.mock('../../src/service/auth.service');
 
-const createRes = <T extends 'registerUser' | 'loginUser' | 'getMe'>(): {
+const createRes = <
+  T extends
+    | 'checkEmail'
+    | 'registerUser'
+    | 'loginUser'
+    | 'getMe'
+    | 'forgotPassword'
+    | 'verifyOtp'
+    | 'resetPassword',
+>(): {
   res: TypedResponse<T>;
   status: jest.Mock;
   json: jest.Mock;
@@ -94,6 +111,102 @@ describe('auth controller', () => {
     expect(json).toHaveBeenCalledWith(authResult.user);
 
     await getMe({} as TypedRequest['getMe'], res, next);
+    expect(next).toHaveBeenCalled();
+  });
+
+  it('forgotPassword returns 200 and forwards errors', async () => {
+    const msg = { message: 'Sent' };
+    jest.mocked(authService.forgotPasswordService).mockResolvedValueOnce(msg);
+    const { res, status, json } = createRes<'forgotPassword'>();
+    const next = jest.fn();
+
+    await forgotPassword(
+      { body: { email: 'dev@loglens.dev' } } as TypedRequest['forgotPassword'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith(msg);
+
+    jest.mocked(authService.forgotPasswordService).mockRejectedValueOnce(new Error('fail'));
+    await forgotPassword(
+      { body: { email: 'dev@loglens.dev' } } as TypedRequest['forgotPassword'],
+      res,
+      next,
+    );
+    expect(next).toHaveBeenCalled();
+  });
+
+  it('verifyOtp returns 200 and forwards errors', async () => {
+    const msg = { message: 'Verified' };
+    jest.mocked(authService.verifyOtpService).mockResolvedValueOnce(msg);
+    const { res, status, json } = createRes<'verifyOtp'>();
+    const next = jest.fn();
+
+    await verifyOtp(
+      { body: { email: 'dev@loglens.dev', otp: '123456' } } as TypedRequest['verifyOtp'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith(msg);
+
+    jest.mocked(authService.verifyOtpService).mockRejectedValueOnce(new Error('fail'));
+    await verifyOtp(
+      { body: { email: 'dev@loglens.dev', otp: '123456' } } as TypedRequest['verifyOtp'],
+      res,
+      next,
+    );
+    expect(next).toHaveBeenCalled();
+  });
+
+  it('resetPassword returns 200 and forwards errors', async () => {
+    const msg = { message: 'Updated' };
+    jest.mocked(authService.resetPasswordService).mockResolvedValueOnce(msg);
+    const { res, status, json } = createRes<'resetPassword'>();
+    const next = jest.fn();
+
+    await resetPassword(
+      {
+        body: { email: 'dev@loglens.dev', otp: '123456', newPassword: 'NewPassword123!' },
+      } as TypedRequest['resetPassword'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith(msg);
+
+    jest.mocked(authService.resetPasswordService).mockRejectedValueOnce(new Error('fail'));
+    await resetPassword(
+      {
+        body: { email: 'dev@loglens.dev', otp: '123456', newPassword: 'NewPassword123!' },
+      } as TypedRequest['resetPassword'],
+      res,
+      next,
+    );
+    expect(next).toHaveBeenCalled();
+  });
+
+  it('checkEmail returns 200 and forwards errors', async () => {
+    const msg = { message: 'Email is available' };
+    jest.mocked(authService.checkEmailAvailabilityService).mockResolvedValueOnce(msg);
+    const { res, status, json } = createRes<'checkEmail'>();
+    const next = jest.fn();
+
+    await checkEmail(
+      { body: { email: 'new@loglens.dev' } } as TypedRequest['checkEmail'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith(msg);
+
+    jest.mocked(authService.checkEmailAvailabilityService).mockRejectedValueOnce(new Error('fail'));
+    await checkEmail(
+      { body: { email: 'new@loglens.dev' } } as TypedRequest['checkEmail'],
+      res,
+      next,
+    );
     expect(next).toHaveBeenCalled();
   });
 });

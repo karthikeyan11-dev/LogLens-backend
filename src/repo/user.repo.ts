@@ -65,3 +65,7 @@ export const createUser = async (input: CreateUserInput): Promise<SafeUserRecord
 export const updateLastLogin = async (id: string): Promise<void> => {
   await UserModel.updateOne({ _id: id }, { $set: { lastLoginAt: new Date() } }).exec();
 };
+
+export const updateUserPassword = async (id: string, passwordHash: string): Promise<void> => {
+  await UserModel.updateOne({ _id: id }, { $set: { passwordHash } }).exec();
+};
