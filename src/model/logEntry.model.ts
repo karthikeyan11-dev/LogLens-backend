@@ -11,10 +11,16 @@ import { User } from './user.model';
   },
 })
 @index({ logFileId: 1, ownerId: 1, lineNumber: 1 })
+@index({ logFileId: 1, ownerId: 1, timestamp: -1, _id: -1 })
 @index({ logFileId: 1, ownerId: 1, timestamp: -1, lineNumber: -1 })
+@index({ logFileId: 1, ownerId: 1, severity: 1, timestamp: -1, _id: -1 })
 @index({ logFileId: 1, ownerId: 1, severity: 1, timestamp: -1, lineNumber: -1 })
 @index({ logFileId: 1, ownerId: 1, fingerprint: 1, lineNumber: 1 })
 @index({ logFileId: 1, ownerId: 1, isMalformed: 1, lineNumber: 1 })
+@index({ ownerId: 1, timestamp: -1, _id: -1 })
+@index({ ownerId: 1, severity: 1, timestamp: -1, _id: -1 })
+@index({ ownerId: 1, isMalformed: 1, timestamp: -1, _id: -1 })
+@index({ ownerId: 1, fingerprint: 1, timestamp: -1, _id: -1 })
 // Disable language stemming/stop-words so log tokens like "to", "not", "error" remain searchable.
 @index({ message: 'text', rawContent: 'text' }, { default_language: 'none' })
 export class LogEntry {

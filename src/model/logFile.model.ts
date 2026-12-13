@@ -46,6 +46,8 @@ export class SeverityCounts {
   },
 })
 @index({ ownerId: 1, createdAt: -1 })
+@index({ ownerId: 1, createdAt: -1, _id: -1 })
+@index({ ownerId: 1, processingStatus: 1, createdAt: -1, _id: -1 })
 @index({ _id: 1, ownerId: 1 })
 @index({ processingStatus: 1, createdAt: -1 })
 export class LogFile {

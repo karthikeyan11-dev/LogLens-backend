@@ -1,0 +1,61 @@
+import { listAllLogEntries, listLogFileEntries } from '../../src/controller/logEntry.controller';
+import * as logEntryService from '../../src/service/logEntry.service';
+import type { TypedRequest } from '../../src/types/api';
+import type { TypedResponse } from '../../src/types/express';
+
+jest.mock('../../src/service/logEntry.service');
+
+describe('logEntry.controller', () => {
+  it('handles listAllLogEntries auth, query forwarding, and errors', async () => {
+    const json = jest.fn();
+    const status = jest.fn().mockReturnValue({ json });
+    const res = { status } as unknown as TypedResponse<'listAllLogEntries'>;
+    const next = jest.fn();
+
+    await listAllLogEntries({ query: {} } as TypedRequest['listAllLogEntries'], res, next);
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 401 }));
+
+    const payload = { items: [], pageInfo: { limit: 50, nextCursor: null, hasNextPage: false } };
+    jest.mocked(logEntryService.listAllLogEntriesService).mockResolvedValueOnce(payload);
+
+    await listAllLogEntries(
+      {
+        authUser: { id: 'u1' },
+        query: { limit: 10, search: 'timeout' },
+      } as unknown as TypedRequest['listAllLogEntries'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith(payload);
+  });
+
+  it('handles listLogFileEntries auth, query forwarding, and errors', async () => {
+    const json = jest.fn();
+    const status = jest.fn().mockReturnValue({ json });
+    const res = { status } as unknown as TypedResponse<'listLogFileEntries'>;
+    const next = jest.fn();
+
+    await listLogFileEntries(
+      { params: { fileId: 'f1' }, query: {} } as TypedRequest['listLogFileEntries'],
+      res,
+      next,
+    );
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 401 }));
+
+    const payload = { items: [], pageInfo: { limit: 50, nextCursor: null, hasNextPage: false } };
+    jest.mocked(logEntryService.listLogFileEntriesService).mockResolvedValueOnce(payload);
+
+    await listLogFileEntries(
+      {
+        authUser: { id: 'u1' },
+        params: { fileId: 'f1' },
+        query: { limit: 20 },
+      } as unknown as TypedRequest['listLogFileEntries'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith(payload);
+  });
+});

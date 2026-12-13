@@ -1,8 +1,16 @@
-import type { Types } from 'mongoose';
+import { Types } from 'mongoose';
 
-import { ProcessingStatus } from '../constants/log';
+import { LogFileSortField, ProcessingStatus, SortDirection } from '../constants/log';
 import { LogFileModel } from '../model/logFile.model';
 import type { SeverityCountsMap } from '../service/logParser.service';
+import {
+  buildCursorCondition,
+  buildDateRangeFilter,
+  type CursorPageResult,
+  decodeCursor,
+  encodeCursor,
+  escapeRegex,
+} from '../utils/pagination';
 
 export type LogFileRecord = {
   _id: Types.ObjectId;
@@ -97,4 +105,117 @@ export const markLogFileFailed = async (logFileId: string, errorMessage: string)
       processedAt: new Date(),
     },
   }).exec();
+};
+
+export type FindLogFilesQuery = {
+  readonly ownerId: string;
+  readonly cursor?: string | undefined;
+  readonly limit: number;
+  readonly search?: string | undefined;
+  readonly status?: ProcessingStatus | undefined;
+  readonly fromDate?: string | undefined;
+  readonly toDate?: string | undefined;
+  readonly sortBy: LogFileSortField;
+  readonly sortOrder: SortDirection;
+};
+
+const extractLogFileSortValue = (
+  doc: LogFileRecord,
+  sortBy: LogFileSortField,
+): string | number | null => {
+  const value = doc[sortBy];
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  return value;
+};
+
+export const findLogFilesPaginated = async (
+  query: FindLogFilesQuery,
+): Promise<CursorPageResult<LogFileRecord>> => {
+  const filter: Record<string, unknown> = {
+    ownerId: new Types.ObjectId(query.ownerId),
+  };
+
+  if (query.status) {
+    filter.processingStatus = query.status;
+  }
+
+  const trimmedSearch = query.search?.trim();
+  if (trimmedSearch) {
+    filter.originalFilename = { $regex: escapeRegex(trimmedSearch), $options: 'i' };
+  }
+
+  const dateRange = buildDateRangeFilter(query.fromDate, query.toDate);
+  if (dateRange) {
+    filter.createdAt = dateRange;
+  }
+
+  if (query.cursor) {
+    const decoded = decodeCursor(query.cursor, query.sortBy, query.sortOrder);
+    const cursorCondition = buildCursorCondition(
+      query.sortBy,
+      query.sortOrder,
+      decoded,
+      query.sortBy === LogFileSortField.CREATED_AT,
+    );
+    Object.assign(filter, cursorCondition);
+  }
+
+  const sortDir = query.sortOrder === SortDirection.DESC ? -1 : 1;
+  const rows = await LogFileModel.find(filter)
+    .sort({ [query.sortBy]: sortDir, _id: sortDir })
+    .limit(query.limit + 1)
+    .lean<LogFileRecord[]>()
+    .exec();
+
+  const hasNextPage = rows.length > query.limit;
+  const items = hasNextPage ? rows.slice(0, query.limit) : rows;
+  const lastItem = items.at(-1);
+  const nextCursor =
+    hasNextPage && lastItem
+      ? encodeCursor({
+          sortBy: query.sortBy,
+          sortOrder: query.sortOrder,
+          sortValue: extractLogFileSortValue(lastItem, query.sortBy),
+          id: lastItem._id.toString(),
+        })
+      : null;
+
+  return {
+    items,
+    pageInfo: {
+      limit: query.limit,
+      nextCursor,
+      hasNextPage,
+    },
+  };
+};
+
+export const findLogFileByIdForOwner = async (
+  fileId: string,
+  ownerId: string,
+): Promise<LogFileRecord | null> => {
+  const doc = await LogFileModel.findOne({
+    _id: new Types.ObjectId(fileId),
+    ownerId: new Types.ObjectId(ownerId),
+  })
+    .lean<LogFileRecord>()
+    .exec();
+
+  return doc ?? null;
+};
+
+export const deleteLogFileForOwner = async (
+  fileId: string,
+  ownerId: string,
+): Promise<LogFileRecord | null> => {
+  const deleted = await LogFileModel.findOneAndDelete({
+    _id: new Types.ObjectId(fileId),
+    ownerId: new Types.ObjectId(ownerId),
+  })
+    .lean<LogFileRecord>()
+    .exec();
+
+  return deleted ?? null;
 };

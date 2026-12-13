@@ -1,4 +1,8 @@
 import type { components } from '../../types/api';
 
+export type CursorPageInfoDto = components['schemas']['CursorPageInfo'];
 export type SeverityCountsDto = components['schemas']['SeverityCounts'];
 export type LogFileSummaryDto = components['schemas']['LogFileSummary'];
+export type LogFileListResponseDto = components['schemas']['LogFileListResponse'];
+export type LogEntryDto = components['schemas']['LogEntry'];
+export type LogEntryListResponseDto = components['schemas']['LogEntryListResponse'];

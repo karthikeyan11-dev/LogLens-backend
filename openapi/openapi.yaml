@@ -37,8 +37,16 @@ paths:
     $ref: ./paths/auth/verifyOtp.yaml
   /auth/reset-password:
     $ref: ./paths/auth/resetPassword.yaml
+  /logs:
+    $ref: ./paths/logs/listLogFiles.yaml
   /logs/upload:
     $ref: ./paths/logs/uploadLogFile.yaml
+  /logs/entries:
+    $ref: ./paths/logs/listAllLogEntries.yaml
+  /logs/{fileId}:
+    $ref: ./paths/logs/logFileById.yaml
+  /logs/{fileId}/entries:
+    $ref: ./paths/logs/listLogFileEntries.yaml
 
 components:
   securitySchemes:
@@ -54,6 +62,8 @@ components:
       $ref: ./schemas/common/ErrorResponse.yaml
     MessageResponse:
       $ref: ./schemas/common/MessageResponse.yaml
+    CursorPageInfo:
+      $ref: ./schemas/common/CursorPageInfo.yaml
     UserProfile:
       $ref: ./schemas/auth/UserProfile.yaml
     RegisterRequest:
@@ -76,3 +86,9 @@ components:
       $ref: ./schemas/logs/SeverityCounts.yaml
     LogFileSummary:
       $ref: ./schemas/logs/LogFileSummary.yaml
+    LogFileListResponse:
+      $ref: ./schemas/logs/LogFileListResponse.yaml
+    LogEntry:
+      $ref: ./schemas/logs/LogEntry.yaml
+    LogEntryListResponse:
+      $ref: ./schemas/logs/LogEntryListResponse.yaml
