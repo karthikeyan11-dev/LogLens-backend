@@ -5,6 +5,8 @@ const envSchema = z
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     PORT: z.coerce.number().int().positive().default(4000),
     MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
+    REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
+    REDIS_KEY_PREFIX: z.string().default('loglens:'),
     JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
     JWT_EXPIRES_IN: z.string().min(1).default('1d'),
     CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
@@ -35,6 +37,10 @@ export type AppEnv = {
   nodeEnv: 'development' | 'production' | 'test';
   port: number;
   mongodbUri: string;
+  redis: {
+    url: string;
+    keyPrefix: string;
+  };
   jwtSecret: string;
   jwtExpiresIn: string;
   corsOrigin: string;
@@ -65,6 +71,10 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env): AppEnv => {
     nodeEnv: parsed.data.NODE_ENV,
     port: parsed.data.PORT,
     mongodbUri: parsed.data.MONGODB_URI,
+    redis: {
+      url: parsed.data.REDIS_URL,
+      keyPrefix: parsed.data.REDIS_KEY_PREFIX,
+    },
     jwtSecret: parsed.data.JWT_SECRET,
     jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
     corsOrigin: parsed.data.CORS_ORIGIN,

@@ -11,6 +11,10 @@ describe('env config', () => {
       nodeEnv: 'development',
       port: 4000,
       mongodbUri: 'mongodb://localhost:27017/loglens_test',
+      redis: {
+        url: 'redis://localhost:6379',
+        keyPrefix: 'loglens:',
+      },
       jwtSecret: 'super-secret',
       jwtExpiresIn: '1d',
       corsOrigin: 'http://localhost:5173',

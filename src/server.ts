@@ -3,10 +3,12 @@ import 'dotenv/config';
 import { createApp } from './app';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import { env } from './config/env';
+import { connectRedis, disconnectRedis } from './config/redis';
 import { logger } from './utils/logger';
 
 const startServer = async (): Promise<void> => {
   await connectDatabase();
+  await connectRedis();
 
   const app = createApp();
   const server = app.listen(env.port, () => {
@@ -16,13 +18,13 @@ const startServer = async (): Promise<void> => {
   const shutdown = (signal: string): void => {
     logger.warn({ signal }, 'Shutdown signal received, closing server');
     server.close(() => {
-      void disconnectDatabase()
+      void Promise.all([disconnectDatabase(), disconnectRedis()])
         .then(() => {
           logger.info('Graceful shutdown complete');
           process.exit(0);
         })
         .catch((err: unknown) => {
-          logger.error({ err }, 'Error during database disconnect');
+          logger.error({ err }, 'Error during graceful shutdown');
           process.exit(1);
         });
     });
