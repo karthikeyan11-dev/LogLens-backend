@@ -1,4 +1,4 @@
-import { uploadAndParseLogFileService } from '../service/logFile.service';
+import { uploadLogFileAsyncService } from '../service/logFile.service';
 import type { TypedRequest } from '../types/api';
 import type { TypedNext, TypedResponse } from '../types/express';
 import { AppError } from '../utils/AppError';
@@ -14,12 +14,12 @@ export const uploadLogFile = async (
     }
 
     const rawFile = Array.isArray(req.files) ? req.files[0] : req.file;
-    const summary = await uploadAndParseLogFileService({
+    const summary = await uploadLogFileAsyncService({
       ownerId: req.authUser.id,
       file: rawFile,
     });
 
-    res.status(201).json(summary);
+    res.status(202).json(summary);
   } catch (err: unknown) {
     next(err);
   }

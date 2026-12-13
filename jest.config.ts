@@ -21,6 +21,7 @@ const config: Config = {
   collectCoverageFrom: [
     'src/**/*.ts',
     '!src/server.ts',
+    '!src/worker/index.ts',
     '!src/app.ts',
     '!src/types/**',
     '!src/dto/**',

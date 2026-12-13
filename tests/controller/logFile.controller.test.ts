@@ -16,7 +16,7 @@ describe('logFile.controller', () => {
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 401 }));
 
     const summary = { id: 'f1' } as never;
-    jest.mocked(logFileService.uploadAndParseLogFileService).mockResolvedValueOnce(summary);
+    jest.mocked(logFileService.uploadLogFileAsyncService).mockResolvedValueOnce(summary);
     const fakeFile = {
       originalname: 'a.log',
       mimetype: 'text/plain',
@@ -28,16 +28,16 @@ describe('logFile.controller', () => {
       res,
       next,
     );
-    expect(status).toHaveBeenCalledWith(201);
+    expect(status).toHaveBeenCalledWith(202);
     expect(json).toHaveBeenCalledWith(summary);
 
-    jest.mocked(logFileService.uploadAndParseLogFileService).mockResolvedValueOnce(summary);
+    jest.mocked(logFileService.uploadLogFileAsyncService).mockResolvedValueOnce(summary);
     await uploadLogFile(
       { authUser: { id: 'u1' }, file: fakeFile } as unknown as TypedRequest['uploadLogFile'],
       res,
       next,
     );
-    expect(logFileService.uploadAndParseLogFileService).toHaveBeenLastCalledWith({
+    expect(logFileService.uploadLogFileAsyncService).toHaveBeenLastCalledWith({
       ownerId: 'u1',
       file: fakeFile,
     });

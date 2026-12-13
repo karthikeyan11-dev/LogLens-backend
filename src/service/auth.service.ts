@@ -43,7 +43,7 @@ import {
   hashResetToken,
   verifyOtpHash,
 } from '../utils/otp';
-import { sendPasswordResetOtpEmail } from './email.service';
+import { enqueueWelcomeEmail, sendPasswordResetOtpEmail } from './email.service';
 
 const BCRYPT_SALT_ROUNDS = 12;
 const BCRYPT_MAX_PASSWORD_BYTES = 72;
@@ -166,6 +166,8 @@ export const registerUserService = async (input: RegisterRequestDto): Promise<Au
     role: user.role,
   });
 
+  await enqueueWelcomeEmail({ to: user.email, toName: user.name });
+
   return {
     token,
     user: toUserProfileDto(user),
@@ -200,6 +202,8 @@ export const loginUserService = async (input: LoginRequestDto): Promise<AuthResp
     email: user.email,
     role: user.role,
   });
+
+  await enqueueWelcomeEmail({ to: user.email, toName: user.name });
 
   return {
     token,

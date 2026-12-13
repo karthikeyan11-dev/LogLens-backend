@@ -23,6 +23,13 @@ export const createRedisConnection = (overrides: RedisConnectionOverrides = {}):
     ...(overrides.db !== undefined ? { db: overrides.db } : {}),
   });
 
+// BullMQ workers use blocking commands and manage their own key prefixing.
+export const createBullConnection = (): Redis =>
+  new Redis(env.redis.url, {
+    maxRetriesPerRequest: null,
+    retryStrategy: redisRetryStrategy,
+  });
+
 const registerRedisListeners = (client: Redis): void => {
   client.on('ready', () => {
     logger.info({ prefix: env.redis.keyPrefix }, 'Redis connected successfully');

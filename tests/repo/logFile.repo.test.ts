@@ -6,6 +6,7 @@ import {
   createLogFile,
   markLogFileCompleted,
   markLogFileFailed,
+  markLogFileProcessing,
 } from '../../src/repo/logFile.repo';
 
 describe('logFile.repo', () => {
@@ -84,5 +85,12 @@ describe('logFile.repo', () => {
     } as never);
     await markLogFileFailed(fileId.toString(), 'boom');
     expect(execFail).toHaveBeenCalled();
+
+    const execProcessing = jest.fn().mockResolvedValueOnce(null);
+    jest.spyOn(LogFileModel, 'findByIdAndUpdate').mockReturnValueOnce({
+      exec: execProcessing,
+    } as never);
+    await markLogFileProcessing(fileId.toString());
+    expect(execProcessing).toHaveBeenCalled();
   });
 });

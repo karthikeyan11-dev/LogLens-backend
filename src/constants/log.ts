@@ -19,3 +19,6 @@ export const LogSeverity = {
 } as const;
 
 export type LogSeverity = (typeof LogSeverity)[keyof typeof LogSeverity];
+
+export const ALLOWED_LOG_EXTENSIONS = new Set(['.log', '.txt']);
+export const LOG_BINARY_SAMPLE_BYTES = 8192;

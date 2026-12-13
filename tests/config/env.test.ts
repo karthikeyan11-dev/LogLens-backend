@@ -15,6 +15,14 @@ describe('env config', () => {
         url: 'redis://localhost:6379',
         keyPrefix: 'loglens:',
       },
+      storage: {
+        provider: 'redis',
+        localDir: 'uploads',
+        redisTtlSeconds: 3600,
+      },
+      worker: {
+        retries: 3,
+      },
       jwtSecret: 'super-secret',
       jwtExpiresIn: '1d',
       corsOrigin: 'http://localhost:5173',

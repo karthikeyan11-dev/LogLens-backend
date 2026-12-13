@@ -7,6 +7,10 @@ const envSchema = z
     MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
     REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
     REDIS_KEY_PREFIX: z.string().default('loglens:'),
+    STORAGE_PROVIDER: z.enum(['redis', 'local']).default('redis'),
+    STORAGE_LOCAL_DIR: z.string().min(1).default('uploads'),
+    REDIS_LOG_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
+    WORKER_RETRIES: z.coerce.number().int().positive().max(10).default(3),
     JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
     JWT_EXPIRES_IN: z.string().min(1).default('1d'),
     CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
@@ -32,6 +36,7 @@ const envSchema = z
   });
 
 export type EmailProviderType = 'brevo' | 'console';
+export type StorageProviderName = 'redis' | 'local';
 
 export type AppEnv = {
   nodeEnv: 'development' | 'production' | 'test';
@@ -40,6 +45,14 @@ export type AppEnv = {
   redis: {
     url: string;
     keyPrefix: string;
+  };
+  storage: {
+    provider: StorageProviderName;
+    localDir: string;
+    redisTtlSeconds: number;
+  };
+  worker: {
+    retries: number;
   };
   jwtSecret: string;
   jwtExpiresIn: string;
@@ -74,6 +87,14 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env): AppEnv => {
     redis: {
       url: parsed.data.REDIS_URL,
       keyPrefix: parsed.data.REDIS_KEY_PREFIX,
+    },
+    storage: {
+      provider: parsed.data.STORAGE_PROVIDER,
+      localDir: parsed.data.STORAGE_LOCAL_DIR,
+      redisTtlSeconds: parsed.data.REDIS_LOG_TTL_SECONDS,
+    },
+    worker: {
+      retries: parsed.data.WORKER_RETRIES,
     },
     jwtSecret: parsed.data.JWT_SECRET,
     jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
