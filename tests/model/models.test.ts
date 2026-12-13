@@ -115,6 +115,8 @@ describe('Typegoose models', () => {
     expect(otpDoc.purpose).toBe(OtpPurpose.PASSWORD_RESET);
     expect(otpDoc.attempts).toBe(0);
     expect(otpDoc.verifiedAt).toBeNull();
+    expect(otpDoc.resetTokenHash).toBeNull();
+    expect(otpDoc.resetTokenExpiresAt).toBeNull();
     expect(otpDoc.usedAt).toBeNull();
     expect(otpDoc.validateSync()).toBeUndefined();
   });

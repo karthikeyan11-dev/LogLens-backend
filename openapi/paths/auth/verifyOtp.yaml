@@ -12,11 +12,11 @@ post:
           $ref: ../../schemas/auth/VerifyOtpRequest.yaml
   responses:
     '200':
-      description: OTP verified
+      description: OTP verified and short-lived reset token issued
       content:
         application/json:
           schema:
-            $ref: ../../schemas/common/MessageResponse.yaml
+            $ref: ../../schemas/auth/VerifyOtpResponse.yaml
     '400':
       description: Validation error
       content:

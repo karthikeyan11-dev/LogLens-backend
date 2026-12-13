@@ -13,16 +13,17 @@ import type {
   ResetPasswordRequestDto,
   UserProfileDto,
   VerifyOtpRequestDto,
+  VerifyOtpResponseDto,
 } from '../dto/auth/auth.dto';
 import type { MessageResponseDto } from '../dto/common/common.dto';
 import {
+  consumeResetTokenAtomically,
   createOtp,
   findLatestActiveOtp,
   incrementOtpAttempts,
   invalidateOtpsForEmail,
-  markOtpUsed,
-  markOtpVerified,
   type OtpRecord,
+  storeVerifiedResetToken,
 } from '../repo/otp.repo';
 import {
   createUser,
@@ -35,7 +36,13 @@ import {
 import { toUserProfileDto } from '../transformer/user.transformer';
 import { AppError } from '../utils/AppError';
 import { logger } from '../utils/logger';
-import { generateOtpCode, hashOtpCode, verifyOtpHash } from '../utils/otp';
+import {
+  generateOtpCode,
+  generateResetToken,
+  hashOtpCode,
+  hashResetToken,
+  verifyOtpHash,
+} from '../utils/otp';
 import { sendPasswordResetOtpEmail } from './email.service';
 
 const BCRYPT_SALT_ROUNDS = 12;
@@ -255,23 +262,37 @@ export const forgotPasswordService = async (
   return { message: FORGOT_PASSWORD_SENT_MESSAGE };
 };
 
-export const verifyOtpService = async (input: VerifyOtpRequestDto): Promise<MessageResponseDto> => {
+export const verifyOtpService = async (
+  input: VerifyOtpRequestDto,
+): Promise<VerifyOtpResponseDto> => {
   const normalizedEmail = input.email.toLowerCase().trim();
   const otpRecord = await validateActiveOtpAttempt(normalizedEmail, input.otp);
-  await markOtpVerified(otpRecord._id.toString());
-  return { message: 'Verification code verified' };
+  const resetToken = generateResetToken();
+  const resetTokenHash = hashResetToken(resetToken, env.jwtSecret);
+  const resetTokenExpiresAt = new Date(Date.now() + env.otp.expiresMinutes * MS_PER_MINUTE);
+
+  await storeVerifiedResetToken(otpRecord._id.toString(), resetTokenHash, resetTokenExpiresAt);
+  return { message: 'Verification code verified', resetToken };
 };
 
 export const resetPasswordService = async (
   input: ResetPasswordRequestDto,
 ): Promise<MessageResponseDto> => {
-  const normalizedEmail = input.email.toLowerCase().trim();
   validatePassword(input.newPassword);
 
-  const otpRecord = await validateActiveOtpAttempt(normalizedEmail, input.otp);
-  const user = await findUserByEmail(normalizedEmail);
+  const resetTokenHash = hashResetToken(input.resetToken, env.jwtSecret);
+  const consumed = await consumeResetTokenAtomically(
+    resetTokenHash,
+    OtpPurpose.PASSWORD_RESET,
+    new Date(),
+  );
+  if (!consumed) {
+    throw AppError.unauthorized('Invalid or expired reset token');
+  }
+
+  const user = await findUserByEmail(consumed.email);
   if (!user) {
-    throw AppError.unauthorized('Invalid or expired verification code');
+    throw AppError.unauthorized('Invalid or expired reset token');
   }
   if (!user.isActive) {
     throw AppError.forbidden('Account is deactivated');
@@ -279,7 +300,6 @@ export const resetPasswordService = async (
 
   const passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_SALT_ROUNDS);
   await updateUserPassword(user._id.toString(), passwordHash);
-  await markOtpUsed(otpRecord._id.toString());
 
   logger.info({ userId: user._id.toString() }, 'User password reset completed');
   return { message: 'Password updated successfully' };

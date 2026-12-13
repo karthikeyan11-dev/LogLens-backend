@@ -64,5 +64,7 @@ components:
       $ref: ./schemas/auth/ForgotPasswordRequest.yaml
     VerifyOtpRequest:
       $ref: ./schemas/auth/VerifyOtpRequest.yaml
+    VerifyOtpResponse:
+      $ref: ./schemas/auth/VerifyOtpResponse.yaml
     ResetPasswordRequest:
       $ref: ./schemas/auth/ResetPasswordRequest.yaml
