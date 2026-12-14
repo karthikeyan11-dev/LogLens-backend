@@ -1,0 +1,57 @@
+patch:
+  tags:
+    - Admin
+  summary: Activate or deactivate a user account (Super Admin only)
+  operationId: updateAdminUserStatus
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-fA-F]{24}$'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../schemas/admin/UpdateUserStatusRequest.yaml
+  responses:
+    '200':
+      description: User status updated
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/admin/AdminUserSummary.yaml
+    '400':
+      description: Invalid request or self-deactivation attempted
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '403':
+      description: Insufficient permissions or protected Super Admin account
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '404':
+      description: User not found
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

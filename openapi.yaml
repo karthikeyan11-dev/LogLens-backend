@@ -15,6 +15,8 @@ tags:
     description: User registration, login, password reset, and authenticated profile endpoints
   - name: Logs
     description: Log file upload, parsing, and investigation endpoints
+  - name: Admin
+    description: Super Admin user management and platform-wide metrics endpoints
 paths:
   /health:
     get:
@@ -1216,6 +1218,195 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /admin/users:
+    get:
+      tags:
+        - Admin
+      summary: List and search user accounts with safe metadata (Super Admin only)
+      operationId: listAdminUsers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 20
+              - 50
+            default: 20
+        - name: search
+          in: query
+          required: false
+          allowReserved: true
+          description: Case-insensitive search on user name or email
+          schema:
+            type: string
+            maxLength: 200
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - USER
+              - SUPER_ADMIN
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - createdAt
+              - name
+              - email
+              - lastLoginAt
+            default: createdAt
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+      responses:
+        '200':
+          description: Paginated list of user accounts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserListResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users/{userId}/status:
+    patch:
+      tags:
+        - Admin
+      summary: Activate or deactivate a user account (Super Admin only)
+      operationId: updateAdminUserStatus
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserStatusRequest'
+      responses:
+        '200':
+          description: User status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserSummary'
+        '400':
+          description: Invalid request or self-deactivation attempted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions or protected Super Admin account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/metrics:
+    get:
+      tags:
+        - Admin
+      summary: Get platform-wide user and log-processing metrics (Super Admin only)
+      operationId: getAdminMetrics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Platform and log-processing metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMetricsResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerAuth:
@@ -1749,6 +1940,154 @@ components:
         other:
           type: integer
           minimum: 0
+    AdminUserSummary:
+      type: object
+      required:
+        - id
+        - email
+        - name
+        - role
+        - isActive
+        - deactivatedAt
+        - lastLoginAt
+        - createdAt
+      properties:
+        id:
+          type: string
+          example: 65f0a1b2c3d4e5f600000001
+        email:
+          type: string
+          format: email
+          example: developer@example.com
+        name:
+          type: string
+          example: Alex Developer
+        role:
+          type: string
+          enum:
+            - USER
+            - SUPER_ADMIN
+        isActive:
+          type: boolean
+          example: true
+        deactivatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    AdminUserListResponse:
+      type: object
+      required:
+        - items
+        - page
+        - limit
+        - total
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserSummary'
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        hasMore:
+          type: boolean
+    UpdateUserStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - isActive
+      properties:
+        isActive:
+          type: boolean
+    AdminMetricsResponse:
+      type: object
+      required:
+        - users
+        - files
+        - entries
+      properties:
+        users:
+          type: object
+          required:
+            - total
+            - active
+            - deactivated
+            - superAdmins
+          properties:
+            total:
+              type: integer
+              minimum: 0
+            active:
+              type: integer
+              minimum: 0
+            deactivated:
+              type: integer
+              minimum: 0
+            superAdmins:
+              type: integer
+              minimum: 0
+        files:
+          type: object
+          required:
+            - total
+            - pending
+            - processing
+            - completed
+            - completedWithErrors
+            - failed
+            - totalSizeBytes
+          properties:
+            total:
+              type: integer
+              minimum: 0
+            pending:
+              type: integer
+              minimum: 0
+            processing:
+              type: integer
+              minimum: 0
+            completed:
+              type: integer
+              minimum: 0
+            completedWithErrors:
+              type: integer
+              minimum: 0
+            failed:
+              type: integer
+              minimum: 0
+            totalSizeBytes:
+              type: integer
+              minimum: 0
+        entries:
+          type: object
+          required:
+            - totalParsedEntries
+            - totalMalformedLines
+            - totalErrorGroups
+          properties:
+            totalParsedEntries:
+              type: integer
+              minimum: 0
+            totalMalformedLines:
+              type: integer
+              minimum: 0
+            totalErrorGroups:
+              type: integer
+              minimum: 0
     LogAnalyticsResponse:
       type: object
       additionalProperties: false

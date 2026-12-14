@@ -1,0 +1,74 @@
+type: object
+required:
+  - users
+  - files
+  - entries
+properties:
+  users:
+    type: object
+    required:
+      - total
+      - active
+      - deactivated
+      - superAdmins
+    properties:
+      total:
+        type: integer
+        minimum: 0
+      active:
+        type: integer
+        minimum: 0
+      deactivated:
+        type: integer
+        minimum: 0
+      superAdmins:
+        type: integer
+        minimum: 0
+  files:
+    type: object
+    required:
+      - total
+      - pending
+      - processing
+      - completed
+      - completedWithErrors
+      - failed
+      - totalSizeBytes
+    properties:
+      total:
+        type: integer
+        minimum: 0
+      pending:
+        type: integer
+        minimum: 0
+      processing:
+        type: integer
+        minimum: 0
+      completed:
+        type: integer
+        minimum: 0
+      completedWithErrors:
+        type: integer
+        minimum: 0
+      failed:
+        type: integer
+        minimum: 0
+      totalSizeBytes:
+        type: integer
+        minimum: 0
+  entries:
+    type: object
+    required:
+      - totalParsedEntries
+      - totalMalformedLines
+      - totalErrorGroups
+    properties:
+      totalParsedEntries:
+        type: integer
+        minimum: 0
+      totalMalformedLines:
+        type: integer
+        minimum: 0
+      totalErrorGroups:
+        type: integer
+        minimum: 0

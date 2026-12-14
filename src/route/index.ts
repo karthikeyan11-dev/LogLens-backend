@@ -1,5 +1,10 @@
-import type { UserRole } from '../constants/roles';
+import { UserRole } from '../constants/roles';
 
+export {
+  getAdminMetrics,
+  listAdminUsers,
+  updateAdminUserStatus,
+} from '../controller/admin.controller';
 export {
   checkEmail,
   forgotPassword,
@@ -30,4 +35,8 @@ export {
   uploadLogFile,
 } from '../controller/logFile.controller';
 
-export const roleRegistry: Record<string, UserRole[]> = {};
+export const roleRegistry: Record<string, UserRole[]> = {
+  listAdminUsers: [UserRole.SUPER_ADMIN],
+  updateAdminUserStatus: [UserRole.SUPER_ADMIN],
+  getAdminMetrics: [UserRole.SUPER_ADMIN],
+};
