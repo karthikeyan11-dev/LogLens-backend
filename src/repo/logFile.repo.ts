@@ -24,6 +24,7 @@ export type LogFileRecord = {
   parsedEntryCount: number;
   malformedLineCount: number;
   severityCounts: SeverityCountsMap;
+  loggers: string[];
   earliestTimestamp: Date | null;
   latestTimestamp: Date | null;
   processedAt: Date | null;
@@ -44,9 +45,40 @@ export type CompleteLogFileInput = {
   parsedEntryCount: number;
   malformedLineCount: number;
   severityCounts: SeverityCountsMap;
+  loggers: string[];
   earliestTimestamp: Date | null;
   latestTimestamp: Date | null;
   processedAt: Date;
+};
+
+export type FindLogFilesQuery = {
+  readonly ownerId: string;
+  readonly cursor?: string | undefined;
+  readonly limit: number;
+  readonly search?: string | undefined;
+  readonly status?: ProcessingStatus | undefined;
+  readonly fromDate?: string | undefined;
+  readonly toDate?: string | undefined;
+  readonly sortBy: LogFileSortField;
+  readonly sortOrder: SortDirection;
+};
+
+export type FindDistinctLoggersQuery = {
+  readonly ownerId: string;
+  readonly fileId?: string | undefined;
+  readonly search?: string | undefined;
+  readonly page: number;
+  readonly limit: number;
+};
+
+export type DistinctLoggersPage = {
+  readonly loggers: string[];
+  readonly total: number;
+};
+
+type LoggersFacetAggregationResult = {
+  readonly items: { _id: string }[];
+  readonly totalCount: { count: number }[];
 };
 
 export const createLogFile = async (input: CreateLogFileInput): Promise<LogFileRecord> => {
@@ -84,6 +116,7 @@ export const markLogFileCompleted = async (
         parsedEntryCount: input.parsedEntryCount,
         malformedLineCount: input.malformedLineCount,
         severityCounts: input.severityCounts,
+        loggers: input.loggers,
         earliestTimestamp: input.earliestTimestamp,
         latestTimestamp: input.latestTimestamp,
         processedAt: input.processedAt,
@@ -105,18 +138,6 @@ export const markLogFileFailed = async (logFileId: string, errorMessage: string)
       processedAt: new Date(),
     },
   }).exec();
-};
-
-export type FindLogFilesQuery = {
-  readonly ownerId: string;
-  readonly cursor?: string | undefined;
-  readonly limit: number;
-  readonly search?: string | undefined;
-  readonly status?: ProcessingStatus | undefined;
-  readonly fromDate?: string | undefined;
-  readonly toDate?: string | undefined;
-  readonly sortBy: LogFileSortField;
-  readonly sortOrder: SortDirection;
 };
 
 const extractLogFileSortValue = (
@@ -218,4 +239,59 @@ export const deleteLogFileForOwner = async (
     .exec();
 
   return deleted ?? null;
+};
+
+export const findDistinctLoggersForOwner = async (
+  query: FindDistinctLoggersQuery,
+): Promise<DistinctLoggersPage | null> => {
+  const ownerObjectId = new Types.ObjectId(query.ownerId);
+  const matchStage: Record<string, unknown> = { ownerId: ownerObjectId };
+
+  if (query.fileId) {
+    const fileObjectId = new Types.ObjectId(query.fileId);
+    const exists = await LogFileModel.findOne(
+      { _id: fileObjectId, ownerId: ownerObjectId },
+      { _id: 1 },
+    )
+      .lean()
+      .exec();
+    if (!exists) {
+      return null;
+    }
+    matchStage._id = fileObjectId;
+  }
+
+  const pipeline: Record<string, unknown>[] = [{ $match: matchStage }, { $unwind: '$loggers' }];
+
+  const trimmedSearch = query.search?.trim();
+  if (trimmedSearch) {
+    pipeline.push({
+      $match: {
+        loggers: { $regex: escapeRegex(trimmedSearch), $options: 'i' },
+      },
+    });
+  } else {
+    pipeline.push({ $match: { loggers: { $type: 'string', $ne: '' } } });
+  }
+
+  const skip = (query.page - 1) * query.limit;
+  pipeline.push(
+    { $group: { _id: '$loggers' } },
+    { $sort: { _id: 1 } },
+    {
+      $facet: {
+        items: [{ $skip: skip }, { $limit: query.limit }],
+        totalCount: [{ $count: 'count' }],
+      },
+    },
+  );
+
+  const [aggregated] = await LogFileModel.aggregate<LoggersFacetAggregationResult>(
+    pipeline as never,
+  ).exec();
+
+  const loggers = (aggregated?.items ?? []).map((entry) => entry._id);
+  const total = aggregated?.totalCount[0]?.count ?? 0;
+
+  return { loggers, total };
 };

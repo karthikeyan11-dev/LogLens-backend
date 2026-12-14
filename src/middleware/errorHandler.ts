@@ -10,6 +10,12 @@ type OpenApiValidatorError = {
   errors: { path: string; message: string }[];
 };
 
+type MulterLikeError = {
+  name: string;
+  code: string;
+  message: string;
+};
+
 const isOpenApiValidatorError = (err: unknown): err is OpenApiValidatorError =>
   typeof err === 'object' &&
   err !== null &&
@@ -23,12 +29,6 @@ const isMongoDuplicateKeyError = (err: unknown): boolean =>
   err !== null &&
   'code' in err &&
   (err as Record<string, unknown>).code === 11000;
-
-type MulterLikeError = {
-  name: string;
-  code: string;
-  message: string;
-};
 
 const isMulterError = (err: unknown): err is MulterLikeError =>
   typeof err === 'object' &&

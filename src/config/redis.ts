@@ -4,15 +4,15 @@ import { REDIS_RETRY_BASE_DELAY_MS, REDIS_RETRY_MAX_DELAY_MS } from '../constant
 import { logger } from '../utils/logger';
 import { env } from './env';
 
-let sharedClient: Redis | null = null;
-
-export const redisRetryStrategy = (times: number): number =>
-  Math.min(times * REDIS_RETRY_BASE_DELAY_MS, REDIS_RETRY_MAX_DELAY_MS);
-
 export type RedisConnectionOverrides = {
   readonly keyPrefix?: string;
   readonly db?: number;
 };
+
+let sharedClient: Redis | null = null;
+
+export const redisRetryStrategy = (times: number): number =>
+  Math.min(times * REDIS_RETRY_BASE_DELAY_MS, REDIS_RETRY_MAX_DELAY_MS);
 
 export const createRedisConnection = (overrides: RedisConnectionOverrides = {}): Redis =>
   new Redis(env.redis.url, {

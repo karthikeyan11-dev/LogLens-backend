@@ -1,40 +1,5 @@
 import { z } from 'zod';
 
-const envSchema = z
-  .object({
-    NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-    PORT: z.coerce.number().int().positive().default(4000),
-    MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
-    REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
-    REDIS_KEY_PREFIX: z.string().default('loglens:'),
-    STORAGE_PROVIDER: z.enum(['redis', 'local']).default('redis'),
-    STORAGE_LOCAL_DIR: z.string().min(1).default('uploads'),
-    REDIS_LOG_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
-    WORKER_RETRIES: z.coerce.number().int().positive().max(10).default(3),
-    JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
-    JWT_EXPIRES_IN: z.string().min(1).default('1d'),
-    CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
-    MAX_UPLOAD_SIZE_MB: z.coerce.number().positive().default(10),
-    LOG_LEVEL: z
-      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
-      .default('info'),
-    EMAIL_PROVIDER: z.enum(['brevo', 'console']).default('console'),
-    EMAIL_FROM_NAME: z.string().min(1).default('LogLens'),
-    EMAIL_FROM_ADDRESS: z.string().email().default('noreply@loglens.dev'),
-    BREVO_API_KEY: z.string().optional().default(''),
-    OTP_EXPIRES_MINUTES: z.coerce.number().int().positive().max(60).default(10),
-    OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().max(20).default(5),
-  })
-  .superRefine((data, ctx) => {
-    if (data.EMAIL_PROVIDER === 'brevo' && data.BREVO_API_KEY.trim().length === 0) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['BREVO_API_KEY'],
-        message: 'BREVO_API_KEY is required when EMAIL_PROVIDER is set to brevo',
-      });
-    }
-  });
-
 export type EmailProviderType = 'brevo' | 'console';
 export type StorageProviderName = 'redis' | 'local';
 
@@ -70,6 +35,41 @@ export type AppEnv = {
     maxAttempts: number;
   };
 };
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+    PORT: z.coerce.number().int().positive().default(4000),
+    MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
+    REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
+    REDIS_KEY_PREFIX: z.string().default('loglens:'),
+    STORAGE_PROVIDER: z.enum(['redis', 'local']).default('redis'),
+    STORAGE_LOCAL_DIR: z.string().min(1).default('uploads'),
+    REDIS_LOG_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
+    WORKER_RETRIES: z.coerce.number().int().positive().max(10).default(3),
+    JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
+    JWT_EXPIRES_IN: z.string().min(1).default('1d'),
+    CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+    MAX_UPLOAD_SIZE_MB: z.coerce.number().positive().default(10),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    EMAIL_PROVIDER: z.enum(['brevo', 'console']).default('console'),
+    EMAIL_FROM_NAME: z.string().min(1).default('LogLens'),
+    EMAIL_FROM_ADDRESS: z.string().email().default('noreply@loglens.dev'),
+    BREVO_API_KEY: z.string().optional().default(''),
+    OTP_EXPIRES_MINUTES: z.coerce.number().int().positive().max(60).default(10),
+    OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().max(20).default(5),
+  })
+  .superRefine((data, ctx) => {
+    if (data.EMAIL_PROVIDER === 'brevo' && data.BREVO_API_KEY.trim().length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['BREVO_API_KEY'],
+        message: 'BREVO_API_KEY is required when EMAIL_PROVIDER is set to brevo',
+      });
+    }
+  });
 
 export const loadEnv = (source: NodeJS.ProcessEnv = process.env): AppEnv => {
   const parsed = envSchema.safeParse(source);

@@ -6,3 +6,4 @@ export type LogFileSummaryDto = components['schemas']['LogFileSummary'];
 export type LogFileListResponseDto = components['schemas']['LogFileListResponse'];
 export type LogEntryDto = components['schemas']['LogEntry'];
 export type LogEntryListResponseDto = components['schemas']['LogEntryListResponse'];
+export type LoggersResponseDto = components['schemas']['LoggersResponse'];

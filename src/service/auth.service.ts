@@ -45,6 +45,12 @@ import {
 } from '../utils/otp';
 import { enqueueWelcomeEmail, sendPasswordResetOtpEmail } from './email.service';
 
+export type JwtTokenPayload = {
+  sub: string;
+  email: string;
+  role: UserRole;
+};
+
 const BCRYPT_SALT_ROUNDS = 12;
 const BCRYPT_MAX_PASSWORD_BYTES = 72;
 const MIN_PASSWORD_LENGTH = 8;
@@ -52,12 +58,6 @@ const MIN_NAME_LENGTH = 2;
 const MAX_NAME_LENGTH = 120;
 const MS_PER_MINUTE = 60_000;
 const FORGOT_PASSWORD_SENT_MESSAGE = 'Verification code sent to your email.';
-
-export type JwtTokenPayload = {
-  sub: string;
-  email: string;
-  role: UserRole;
-};
 
 const normalizeAndValidateName = (rawName: string): string => {
   const normalized = rawName.trim();

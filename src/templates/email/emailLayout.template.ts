@@ -1,3 +1,9 @@
+export type EmailLayoutParams = {
+  readonly title: string;
+  readonly bodyHtml: string;
+  readonly subtitle?: string;
+};
+
 export const escapeHtml = (value: string): string =>
   value
     .replaceAll('&', '&amp;')
@@ -5,12 +11,6 @@ export const escapeHtml = (value: string): string =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
-
-export type EmailLayoutParams = {
-  readonly title: string;
-  readonly bodyHtml: string;
-  readonly subtitle?: string;
-};
 
 export const renderEmailLayout = ({
   title,

@@ -1,4 +1,22 @@
 import { LogSeverity, ProcessingStatus } from '../constants/log';
+import {
+  BARE_LOGGER_PREFIX_REGEX,
+  CONTINUATION_REGEX,
+  FINGERPRINT_SEVERITIES,
+  ISO_TIMESTAMP_PREFIX_REGEX,
+  LEADING_BRACKET_TOKEN_REGEX,
+  LEADING_PAREN_TOKEN_REGEX,
+  LEADING_SEVERITY_TOKEN_REGEX,
+  LOGFMT_PAIR_REGEX,
+  PARSE_ERROR_REASONS,
+  PINO_LEVEL_MAP,
+  SEVERITY_ALIAS_MAP,
+  SYSLOG_BASE_REGEX,
+  SYSLOG_MONTH_MAP,
+  SYSLOG_PROC_COLON_REGEX,
+  SYSLOG_PROC_SEVERITY_REGEX,
+  SYSLOG_SEVERITY_PREFIX_REGEX,
+} from '../constants/logParser';
 import { computeErrorFingerprint, normalizeLogMessage } from '../utils/logNormalization';
 
 export type ParsedLogEntryInput = {
@@ -29,6 +47,7 @@ export type SeverityCountsMap = {
 
 export type ParsedLogResult = {
   entries: ParsedLogEntryInput[];
+  loggers: string[];
   totalLineCount: number;
   parsedEntryCount: number;
   malformedLineCount: number;
@@ -38,45 +57,21 @@ export type ParsedLogResult = {
   processingStatus: ProcessingStatus;
 };
 
-const SEVERITY_ALIAS_MAP: Record<string, LogSeverity> = {
-  FATAL: LogSeverity.FATAL,
-  CRITICAL: LogSeverity.FATAL,
-  CRIT: LogSeverity.FATAL,
-  ERROR: LogSeverity.ERROR,
-  ERR: LogSeverity.ERROR,
-  WARN: LogSeverity.WARN,
-  WARNING: LogSeverity.WARN,
-  INFO: LogSeverity.INFO,
-  DEBUG: LogSeverity.DEBUG,
-  TRACE: LogSeverity.TRACE,
+type ExtractedTokens = {
+  severity: LogSeverity;
+  rawSeverity: string | null;
+  logger: string | null;
+  thread: string | null;
+  message: string;
 };
 
-const PINO_LEVEL_MAP: Record<number, LogSeverity> = {
-  10: LogSeverity.TRACE,
-  20: LogSeverity.DEBUG,
-  30: LogSeverity.INFO,
-  40: LogSeverity.WARN,
-  50: LogSeverity.ERROR,
-  60: LogSeverity.FATAL,
+const normalizeOptionalText = (value: unknown): string | null => {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
 };
-
-const FINGERPRINT_SEVERITIES = new Set<LogSeverity>([
-  LogSeverity.ERROR,
-  LogSeverity.FATAL,
-  LogSeverity.WARN,
-]);
-
-const ISO_LINE_REGEX =
-  /^\[?(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)\]?\s+(?:\[?(FATAL|CRITICAL|CRIT|ERROR|ERR|WARN|WARNING|INFO|DEBUG|TRACE)\]?)?(?:\s*\[([^\]]+)\])?(?:\s*\(([^)]+)\))?\s*(?:[:-]\s*)?(.*)$/i;
-
-const SYSLOG_LINE_REGEX =
-  /^([A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+(?:\S+\s+)?(?:\[?(FATAL|CRITICAL|CRIT|ERROR|ERR|WARN|WARNING|INFO|DEBUG|TRACE)\]?[:\s-]+)?(.*)$/;
-
-const SEVERITY_FIRST_REGEX =
-  /^\[?(FATAL|CRITICAL|CRIT|ERROR|ERR|WARN|WARNING|INFO|DEBUG|TRACE)\]?(?:\s*\[([^\]]+)\])?(?:\s*\(([^)]+)\))?\s*(?:[:-]\s+|\s+)(.+)$/i;
-
-const CONTINUATION_REGEX =
-  /^(?:\s+\S|Caused by:|Traceback \(most recent call last\):|\.\.\.\s+\d+\s+more|---\s+End of inner exception)/;
 
 const mapSeverityToken = (rawToken: string | undefined): LogSeverity => {
   if (!rawToken) {
@@ -87,17 +82,52 @@ const mapSeverityToken = (rawToken: string | undefined): LogSeverity => {
 
 const parseTimestampValue = (raw: unknown): Date | null => {
   if (typeof raw === 'number' && Number.isFinite(raw)) {
-    const date = new Date(raw);
+    const millis = Math.abs(raw) >= 1e9 && Math.abs(raw) < 1e12 ? raw * 1000 : raw;
+    const date = new Date(millis);
     return Number.isNaN(date.getTime()) ? null : date;
   }
   if (typeof raw === 'string' && raw.trim().length > 0) {
-    const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(raw)
-      ? raw.replace(' ', 'T')
-      : raw;
+    const trimmed = raw.trim();
+    const withDotMs = trimmed.replace(/(\d{2}:\d{2}:\d{2}),(\d+)/, '$1.$2');
+    const withIsoSpace = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(withDotMs)
+      ? withDotMs.replace(' ', 'T')
+      : withDotMs;
+    const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(withIsoSpace)
+      ? `${withIsoSpace}Z`
+      : withIsoSpace;
     const date = new Date(normalized);
     return Number.isNaN(date.getTime()) ? null : date;
   }
   return null;
+};
+
+const parseSyslogTimestampUtc = (
+  monthName: string,
+  dayStr: string,
+  hourStr: string,
+  minuteStr: string,
+  secondStr: string,
+): Date | null => {
+  const month = SYSLOG_MONTH_MAP[monthName];
+  if (month === undefined) {
+    return null;
+  }
+
+  const day = Number(dayStr);
+  const hour = Number(hourStr);
+  const minute = Number(minuteStr);
+  const second = Number(secondStr);
+
+  if (day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+    return null;
+  }
+
+  const year = new Date().getUTCFullYear();
+  const date = new Date(Date.UTC(year, month, day, hour, minute, second));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month || date.getUTCDate() !== day) {
+    return null;
+  }
+  return date;
 };
 
 const buildFingerprintFields = (
@@ -113,6 +143,80 @@ const buildFingerprintFields = (
     fingerprint: computeErrorFingerprint(severity, normalizedMessage),
   };
 };
+
+const extractMetaTokens = (input: string, allowBareLogger: boolean): ExtractedTokens => {
+  let rest = input.trim();
+  let severity: LogSeverity = LogSeverity.UNKNOWN;
+  let rawSeverity: string | null = null;
+  let logger: string | null = null;
+  let thread: string | null = null;
+
+  for (let i = 0; i < 4 && rest.length > 0; i += 1) {
+    const sevMatch = LEADING_SEVERITY_TOKEN_REGEX.exec(rest);
+    if (sevMatch && rawSeverity === null) {
+      rawSeverity = String(sevMatch[1]);
+      severity = mapSeverityToken(sevMatch[1]);
+      rest = String(sevMatch[2]).trim();
+      continue;
+    }
+
+    const bracketMatch = LEADING_BRACKET_TOKEN_REGEX.exec(rest);
+    if (bracketMatch && logger === null) {
+      logger = normalizeOptionalText(bracketMatch[1]);
+      rest = String(bracketMatch[2]).trim();
+      continue;
+    }
+
+    const parenMatch = LEADING_PAREN_TOKEN_REGEX.exec(rest);
+    if (parenMatch && thread === null) {
+      thread = normalizeOptionalText(parenMatch[1]);
+      rest = String(parenMatch[2]).trim();
+      continue;
+    }
+
+    break;
+  }
+
+  if (allowBareLogger && logger === null && rawSeverity !== null && rest.length > 0) {
+    const bareMatch = BARE_LOGGER_PREFIX_REGEX.exec(rest);
+    if (bareMatch) {
+      logger = normalizeOptionalText(bareMatch[1]);
+      rest = String(bareMatch[2]).trim();
+    }
+  }
+
+  return {
+    severity,
+    rawSeverity,
+    logger,
+    thread,
+    message: rest,
+  };
+};
+
+const extractJsonMessage = (record: Record<string, unknown>): string | null => {
+  const direct = normalizeOptionalText(record.message ?? record.msg ?? record.text);
+  if (direct) {
+    return direct;
+  }
+  if (typeof record.err === 'object' && record.err !== null) {
+    return normalizeOptionalText((record.err as Record<string, unknown>).message);
+  }
+  return null;
+};
+
+const extractJsonLogger = (record: Record<string, unknown>): string | null =>
+  normalizeOptionalText(
+    record.logger ??
+      record.logger_name ??
+      record.loggerName ??
+      record.service ??
+      record.component ??
+      record.module ??
+      record.category ??
+      record.source ??
+      record.name,
+  );
 
 const tryParseJsonLine = (
   trimmedLine: string,
@@ -140,27 +244,29 @@ const tryParseJsonLine = (
       normalizedMessage: null,
       fingerprint: null,
       isMalformed: true,
-      parseErrorReason: 'Invalid JSON log line',
+      parseErrorReason: PARSE_ERROR_REASONS.invalidJson,
     };
   }
 
   const record = parsed as Record<string, unknown>;
-  const rawMsg = record.message ?? record.msg;
-  if (typeof rawMsg !== 'string' || rawMsg.trim().length === 0) {
+  const message = extractJsonMessage(record);
+  if (!message) {
     return {
       lineNumber,
       endLineNumber: lineNumber,
-      timestamp: parseTimestampValue(record.timestamp ?? record.time ?? record['@timestamp']),
+      timestamp: parseTimestampValue(
+        record.timestamp ?? record.time ?? record.ts ?? record['@timestamp'],
+      ),
       severity: LogSeverity.UNKNOWN,
       rawSeverity: null,
       message: trimmedLine,
       rawContent: rawLine,
-      logger: null,
+      logger: extractJsonLogger(record),
       thread: null,
       normalizedMessage: null,
       fingerprint: null,
       isMalformed: true,
-      parseErrorReason: 'JSON log entry is missing a message field',
+      parseErrorReason: PARSE_ERROR_REASONS.missingJsonMessage,
     };
   }
 
@@ -175,26 +281,77 @@ const tryParseJsonLine = (
     severity = PINO_LEVEL_MAP[rawLevel] ?? LogSeverity.UNKNOWN;
   }
 
-  const message = rawMsg.trim();
   const { normalizedMessage, fingerprint } = buildFingerprintFields(severity, message);
 
   return {
     lineNumber,
     endLineNumber: lineNumber,
     timestamp: parseTimestampValue(
-      record.timestamp ?? record.time ?? record.ts ?? record['@timestamp'],
+      record.timestamp ?? record.time ?? record.ts ?? record['@timestamp'] ?? record.datetime,
     ),
     severity,
     rawSeverity,
     message,
     rawContent: rawLine,
-    logger:
-      typeof record.logger === 'string'
-        ? record.logger
-        : typeof record.service === 'string'
-          ? record.service
-          : null,
-    thread: typeof record.thread === 'string' ? record.thread : null,
+    logger: extractJsonLogger(record),
+    thread: normalizeOptionalText(record.thread ?? record.threadName ?? record.thread_name),
+    normalizedMessage,
+    fingerprint,
+    isMalformed: false,
+    parseErrorReason: null,
+  };
+};
+
+const tryParseLogfmtLine = (
+  trimmedLine: string,
+  rawLine: string,
+  lineNumber: number,
+): ParsedLogEntryInput | null => {
+  if (!trimmedLine.includes('=')) {
+    return null;
+  }
+
+  const pairs = new Map<string, string>();
+  for (const match of trimmedLine.matchAll(LOGFMT_PAIR_REGEX)) {
+    const [, key, rawVal] = match;
+    if (key && rawVal !== undefined) {
+      const unquoted =
+        rawVal.startsWith('"') && rawVal.endsWith('"')
+          ? rawVal.slice(1, -1).replace(/\\"/g, '"')
+          : rawVal;
+      pairs.set(key.toLowerCase(), unquoted);
+    }
+  }
+
+  if (pairs.size < 2) {
+    return null;
+  }
+
+  const message = normalizeOptionalText(pairs.get('msg') ?? pairs.get('message'));
+  if (!message) {
+    return null;
+  }
+
+  const rawLevel = pairs.get('level') ?? pairs.get('severity') ?? pairs.get('lvl');
+  const severity = mapSeverityToken(rawLevel);
+  const rawTs = pairs.get('ts') ?? pairs.get('time') ?? pairs.get('timestamp');
+  const timestamp = parseTimestampValue(rawTs);
+  const logger = normalizeOptionalText(
+    pairs.get('logger') ?? pairs.get('service') ?? pairs.get('component') ?? pairs.get('module'),
+  );
+  const thread = normalizeOptionalText(pairs.get('thread'));
+  const { normalizedMessage, fingerprint } = buildFingerprintFields(severity, message);
+
+  return {
+    lineNumber,
+    endLineNumber: lineNumber,
+    timestamp,
+    severity,
+    rawSeverity: rawLevel ?? null,
+    message,
+    rawContent: rawLine,
+    logger,
+    thread,
     normalizedMessage,
     fingerprint,
     isMalformed: false,
@@ -207,24 +364,52 @@ const tryParseTextLine = (
   rawLine: string,
   lineNumber: number,
 ): ParsedLogEntryInput | null => {
-  const isoMatch = ISO_LINE_REGEX.exec(trimmedLine);
+  const isoMatch = ISO_TIMESTAMP_PREFIX_REGEX.exec(trimmedLine);
   if (isoMatch) {
-    const [, rawTs, rawSev, rawLogger, rawThread, rawMsg] = isoMatch;
-    const timestamp = parseTimestampValue(rawTs);
-    const severity = mapSeverityToken(rawSev);
-    const message = String(rawMsg).trim();
-    if (timestamp && (rawSev !== undefined || message.length > 0)) {
-      const { normalizedMessage, fingerprint } = buildFingerprintFields(severity, message);
+    const timestamp = parseTimestampValue(isoMatch[1]);
+    if (timestamp) {
+      const extracted = extractMetaTokens(isoMatch[2] ?? '', true);
+      if (extracted.rawSeverity !== null || extracted.message.length > 0) {
+        const { normalizedMessage, fingerprint } = buildFingerprintFields(
+          extracted.severity,
+          extracted.message,
+        );
+        return {
+          lineNumber,
+          endLineNumber: lineNumber,
+          timestamp,
+          severity: extracted.severity,
+          rawSeverity: extracted.rawSeverity,
+          message: extracted.message,
+          rawContent: rawLine,
+          logger: extracted.logger,
+          thread: extracted.thread,
+          normalizedMessage,
+          fingerprint,
+          isMalformed: false,
+          parseErrorReason: null,
+        };
+      }
+    }
+  }
+
+  if (LEADING_SEVERITY_TOKEN_REGEX.test(trimmedLine)) {
+    const extracted = extractMetaTokens(trimmedLine, true);
+    if (extracted.rawSeverity !== null && extracted.message.length > 0) {
+      const { normalizedMessage, fingerprint } = buildFingerprintFields(
+        extracted.severity,
+        extracted.message,
+      );
       return {
         lineNumber,
         endLineNumber: lineNumber,
-        timestamp,
-        severity,
-        rawSeverity: rawSev ?? null,
-        message,
+        timestamp: null,
+        severity: extracted.severity,
+        rawSeverity: extracted.rawSeverity,
+        message: extracted.message,
         rawContent: rawLine,
-        logger: rawLogger?.trim() ?? null,
-        thread: rawThread?.trim() ?? null,
+        logger: extracted.logger,
+        thread: extracted.thread,
         normalizedMessage,
         fingerprint,
         isMalformed: false,
@@ -233,57 +418,67 @@ const tryParseTextLine = (
     }
   }
 
-  const sevFirstMatch = SEVERITY_FIRST_REGEX.exec(trimmedLine);
-  if (sevFirstMatch) {
-    const [, rawSev, rawLogger, rawThread, rawMsg] = sevFirstMatch;
-    const severity = mapSeverityToken(rawSev);
-    const message = String(rawMsg).trim();
-    const { normalizedMessage, fingerprint } = buildFingerprintFields(severity, message);
-    return {
-      lineNumber,
-      endLineNumber: lineNumber,
-      timestamp: null,
-      severity,
-      rawSeverity: String(rawSev),
-      message,
-      rawContent: rawLine,
-      logger: rawLogger?.trim() ?? null,
-      thread: rawThread?.trim() ?? null,
-      normalizedMessage,
-      fingerprint,
-      isMalformed: false,
-      parseErrorReason: null,
-    };
-  }
-
-  const syslogMatch = SYSLOG_LINE_REGEX.exec(trimmedLine);
+  const syslogMatch = SYSLOG_BASE_REGEX.exec(trimmedLine);
   if (syslogMatch) {
-    const [, rawTs, rawSev, rawMsg] = syslogMatch;
-    const currentYear = new Date().getUTCFullYear();
-    const timestamp = parseTimestampValue(`${currentYear} ${rawTs}`);
-    const severity = mapSeverityToken(rawSev);
-    const message = String(rawMsg).trim();
-    if (timestamp && message.length > 0) {
-      const { normalizedMessage, fingerprint } = buildFingerprintFields(severity, message);
-      return {
-        lineNumber,
-        endLineNumber: lineNumber,
-        timestamp,
-        severity,
-        rawSeverity: rawSev ?? null,
-        message,
-        rawContent: rawLine,
-        logger: null,
-        thread: null,
-        normalizedMessage,
-        fingerprint,
-        isMalformed: false,
-        parseErrorReason: null,
-      };
+    const [, monthName, dayStr, hourStr, minuteStr, secondStr, , restRaw] = syslogMatch;
+    const timestamp = parseSyslogTimestampUtc(
+      String(monthName),
+      String(dayStr),
+      String(hourStr),
+      String(minuteStr),
+      String(secondStr),
+    );
+
+    if (timestamp && restRaw) {
+      const rest = restRaw.trim();
+      let logger: string | null = null;
+      let rawSeverity: string | null = null;
+      let severity: LogSeverity = LogSeverity.UNKNOWN;
+      let message = rest;
+
+      const sevPrefixMatch = SYSLOG_SEVERITY_PREFIX_REGEX.exec(rest);
+      if (sevPrefixMatch) {
+        rawSeverity = String(sevPrefixMatch[1]);
+        severity = mapSeverityToken(sevPrefixMatch[1]);
+        message = String(sevPrefixMatch[2]).trim();
+      } else {
+        const procSevMatch = SYSLOG_PROC_SEVERITY_REGEX.exec(rest);
+        if (procSevMatch) {
+          logger = normalizeOptionalText(procSevMatch[1]);
+          rawSeverity = String(procSevMatch[2]);
+          severity = mapSeverityToken(procSevMatch[2]);
+          message = String(procSevMatch[3]).trim();
+        } else {
+          const procColonMatch = SYSLOG_PROC_COLON_REGEX.exec(rest);
+          if (procColonMatch) {
+            logger = normalizeOptionalText(procColonMatch[1]);
+            message = String(procColonMatch[2]).trim();
+          }
+        }
+      }
+
+      if (message.length > 0) {
+        const { normalizedMessage, fingerprint } = buildFingerprintFields(severity, message);
+        return {
+          lineNumber,
+          endLineNumber: lineNumber,
+          timestamp,
+          severity,
+          rawSeverity,
+          message,
+          rawContent: rawLine,
+          logger,
+          thread: null,
+          normalizedMessage,
+          fingerprint,
+          isMalformed: false,
+          parseErrorReason: null,
+        };
+      }
     }
   }
 
-  return null;
+  return tryParseLogfmtLine(trimmedLine, rawLine, lineNumber);
 };
 
 const incrementSeverityCount = (counts: SeverityCountsMap, severity: LogSeverity | null): void => {
@@ -315,6 +510,7 @@ const incrementSeverityCount = (counts: SeverityCountsMap, severity: LogSeverity
 export const parseLogContent = (rawText: string): ParsedLogResult => {
   const lines = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
   const entries: ParsedLogEntryInput[] = [];
+  const loggerSet = new Set<string>();
   const severityCounts: SeverityCountsMap = {
     error: 0,
     warn: 0,
@@ -331,6 +527,30 @@ export const parseLogContent = (rawText: string): ParsedLogResult => {
   let latestTimestamp: Date | null = null;
   let activeEntry: ParsedLogEntryInput | null = null;
 
+  const recordParsedEntry = (entry: ParsedLogEntryInput): ParsedLogEntryInput | null => {
+    entries.push(entry);
+    let nextActive: ParsedLogEntryInput | null = null;
+    if (entry.isMalformed) {
+      malformedLineCount += 1;
+    } else {
+      parsedEntryCount += 1;
+      nextActive = entry;
+      if (entry.logger) {
+        loggerSet.add(entry.logger);
+      }
+    }
+    incrementSeverityCount(severityCounts, entry.severity);
+    if (entry.timestamp) {
+      if (!earliestTimestamp || entry.timestamp < earliestTimestamp) {
+        earliestTimestamp = entry.timestamp;
+      }
+      if (!latestTimestamp || entry.timestamp > latestTimestamp) {
+        latestTimestamp = entry.timestamp;
+      }
+    }
+    return nextActive;
+  };
+
   for (const [index, rawLine] of lines.entries()) {
     const lineNumber = index + 1;
     const trimmed = rawLine.trim();
@@ -341,27 +561,11 @@ export const parseLogContent = (rawText: string): ParsedLogResult => {
 
     const jsonEntry = tryParseJsonLine(trimmed, rawLine, lineNumber);
     if (jsonEntry) {
-      entries.push(jsonEntry);
-      if (jsonEntry.isMalformed) {
-        malformedLineCount += 1;
-        activeEntry = null;
-      } else {
-        parsedEntryCount += 1;
-        activeEntry = jsonEntry;
-      }
-      incrementSeverityCount(severityCounts, jsonEntry.severity);
-      if (jsonEntry.timestamp) {
-        if (!earliestTimestamp || jsonEntry.timestamp < earliestTimestamp) {
-          earliestTimestamp = jsonEntry.timestamp;
-        }
-        if (!latestTimestamp || jsonEntry.timestamp > latestTimestamp) {
-          latestTimestamp = jsonEntry.timestamp;
-        }
-      }
+      activeEntry = recordParsedEntry(jsonEntry);
       continue;
     }
 
-    if (activeEntry && !activeEntry.isMalformed && CONTINUATION_REGEX.test(rawLine)) {
+    if (activeEntry && CONTINUATION_REGEX.test(rawLine)) {
       const candidateNewEntry = tryParseTextLine(trimmed, rawLine, lineNumber);
       if (!candidateNewEntry) {
         activeEntry.endLineNumber = lineNumber;
@@ -372,22 +576,11 @@ export const parseLogContent = (rawText: string): ParsedLogResult => {
 
     const textEntry = tryParseTextLine(trimmed, rawLine, lineNumber);
     if (textEntry) {
-      entries.push(textEntry);
-      parsedEntryCount += 1;
-      activeEntry = textEntry;
-      incrementSeverityCount(severityCounts, textEntry.severity);
-      if (textEntry.timestamp) {
-        if (!earliestTimestamp || textEntry.timestamp < earliestTimestamp) {
-          earliestTimestamp = textEntry.timestamp;
-        }
-        if (!latestTimestamp || textEntry.timestamp > latestTimestamp) {
-          latestTimestamp = textEntry.timestamp;
-        }
-      }
+      activeEntry = recordParsedEntry(textEntry);
       continue;
     }
 
-    const malformedEntry: ParsedLogEntryInput = {
+    entries.push({
       lineNumber,
       endLineNumber: lineNumber,
       timestamp: null,
@@ -400,9 +593,8 @@ export const parseLogContent = (rawText: string): ParsedLogResult => {
       normalizedMessage: null,
       fingerprint: null,
       isMalformed: true,
-      parseErrorReason: 'Unrecognized log line format',
-    };
-    entries.push(malformedEntry);
+      parseErrorReason: PARSE_ERROR_REASONS.unrecognizedFormat,
+    });
     malformedLineCount += 1;
     incrementSeverityCount(severityCounts, LogSeverity.UNKNOWN);
     activeEntry = null;
@@ -413,6 +605,7 @@ export const parseLogContent = (rawText: string): ParsedLogResult => {
 
   return {
     entries,
+    loggers: Array.from(loggerSet).sort((a, b) => a.localeCompare(b)),
     totalLineCount: lines.length,
     parsedEntryCount,
     malformedLineCount,

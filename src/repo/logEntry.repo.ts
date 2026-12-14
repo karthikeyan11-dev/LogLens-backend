@@ -11,8 +11,6 @@ import {
   encodeCursor,
 } from '../utils/pagination';
 
-const DEFAULT_BATCH_SIZE = 1000;
-
 export type LogEntryRecord = {
   _id: Types.ObjectId;
   logFileId: Types.ObjectId;
@@ -48,6 +46,8 @@ export type FindLogEntriesQuery = {
   readonly sortBy: LogEntrySortField;
   readonly sortOrder: SortDirection;
 };
+
+const DEFAULT_BATCH_SIZE = 1000;
 
 export const insertLogEntriesBatch = async (
   logFileId: string,

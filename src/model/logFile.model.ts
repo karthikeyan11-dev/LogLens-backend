@@ -86,6 +86,9 @@ export class LogFile {
   @prop({ required: true, default: () => ({}), type: () => SeverityCounts })
   public severityCounts!: SeverityCounts;
 
+  @prop({ required: true, default: () => [], type: () => [String] })
+  public loggers!: string[];
+
   @prop({ default: null, type: () => Date })
   public earliestTimestamp!: Date | null;
 

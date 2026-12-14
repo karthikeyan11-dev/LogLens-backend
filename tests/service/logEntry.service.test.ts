@@ -5,6 +5,7 @@ import * as logEntryRepo from '../../src/repo/logEntry.repo';
 import * as logFileRepo from '../../src/repo/logFile.repo';
 import {
   listAllLogEntriesService,
+  listLogEntryLoggersService,
   listLogFileEntriesService,
 } from '../../src/service/logEntry.service';
 
@@ -51,10 +52,14 @@ describe('logEntry.service', () => {
     expect(logEntryRepo.findLogEntriesPaginated).toHaveBeenCalledWith(
       expect.objectContaining({
         ownerId,
-        limit: 50,
+        limit: 20,
         sortBy: LogEntrySortField.TIMESTAMP,
         sortOrder: SortDirection.DESC,
       }),
+    );
+
+    await expect(listAllLogEntriesService(ownerId, { limit: 30 })).rejects.toThrow(
+      'Limit must be one of 20, 50, or 100',
     );
 
     jest.mocked(logFileRepo.findLogFileByIdForOwner).mockResolvedValueOnce(null);
@@ -69,7 +74,7 @@ describe('logEntry.service', () => {
     });
     await listAllLogEntriesService(ownerId, {
       fileId,
-      limit: 500,
+      limit: 100,
       sortBy: LogEntrySortField.LINE_NUMBER,
       sortOrder: SortDirection.ASC,
     });
@@ -93,19 +98,57 @@ describe('logEntry.service', () => {
     jest.mocked(logFileRepo.findLogFileByIdForOwner).mockResolvedValueOnce({} as never);
     jest.mocked(logEntryRepo.findLogEntriesPaginated).mockResolvedValueOnce({
       items: [sampleEntry],
-      pageInfo: { limit: 25, nextCursor: 'next-c', hasNextPage: true },
+      pageInfo: { limit: 50, nextCursor: 'next-c', hasNextPage: true },
     });
 
-    const result = await listLogFileEntriesService(ownerId, fileId, { limit: 25 });
-    expect(result.pageInfo).toEqual({ limit: 25, nextCursor: 'next-c', hasNextPage: true });
+    const result = await listLogFileEntriesService(ownerId, fileId, { limit: 50 });
+    expect(result.pageInfo).toEqual({ limit: 50, nextCursor: 'next-c', hasNextPage: true });
     expect(logEntryRepo.findLogEntriesPaginated).toHaveBeenCalledWith(
       expect.objectContaining({
         ownerId,
         logFileId: fileId,
-        limit: 25,
+        limit: 50,
         sortBy: LogEntrySortField.LINE_NUMBER,
         sortOrder: SortDirection.ASC,
       }),
+    );
+  });
+
+  it('lists distinct loggers with pagination/search for owner and throws 404 when fileId is not owned', async () => {
+    jest.mocked(logFileRepo.findDistinctLoggersForOwner).mockResolvedValueOnce({
+      loggers: ['api', 'nginx'],
+      total: 20,
+    });
+    expect(await listLogEntryLoggersService(ownerId)).toEqual({
+      loggers: ['api', 'nginx'],
+      page: 1,
+      limit: 15,
+      total: 20,
+      hasMore: true,
+    });
+
+    jest.mocked(logFileRepo.findDistinctLoggersForOwner).mockResolvedValueOnce({
+      loggers: ['nginx'],
+      total: 1,
+    });
+    expect(
+      await listLogEntryLoggersService(ownerId, {
+        fileId,
+        search: 'ngi',
+        page: 2,
+        limit: 100,
+      }),
+    ).toEqual({
+      loggers: ['nginx'],
+      page: 2,
+      limit: 50,
+      total: 1,
+      hasMore: false,
+    });
+
+    jest.mocked(logFileRepo.findDistinctLoggersForOwner).mockResolvedValueOnce(null);
+    await expect(listLogEntryLoggersService(ownerId, { fileId })).rejects.toThrow(
+      'Log file not found',
     );
   });
 });

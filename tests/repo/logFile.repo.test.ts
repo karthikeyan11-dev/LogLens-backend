@@ -5,6 +5,7 @@ import { LogFileModel } from '../../src/model/logFile.model';
 import {
   createLogFile,
   deleteLogFileForOwner,
+  findDistinctLoggersForOwner,
   findLogFileByIdForOwner,
   findLogFilesPaginated,
   markLogFileCompleted,
@@ -29,6 +30,7 @@ describe('logFile.repo', () => {
       parsedEntryCount: 0,
       malformedLineCount: 0,
       severityCounts: { error: 0, warn: 0, info: 0, debug: 0, trace: 0, fatal: 0, unknown: 0 },
+      loggers: ['app'],
       earliestTimestamp: null,
       latestTimestamp: null,
       processedAt: null,
@@ -60,6 +62,7 @@ describe('logFile.repo', () => {
       parsedEntryCount: 1,
       malformedLineCount: 0,
       severityCounts: record.severityCounts,
+      loggers: ['app'],
       earliestTimestamp: null,
       latestTimestamp: null,
       processedAt: new Date(),
@@ -77,6 +80,7 @@ describe('logFile.repo', () => {
         parsedEntryCount: 0,
         malformedLineCount: 0,
         severityCounts: record.severityCounts,
+        loggers: [],
         earliestTimestamp: null,
         latestTimestamp: null,
         processedAt: new Date(),
@@ -207,5 +211,85 @@ describe('logFile.repo', () => {
       lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce(null) }),
     } as never);
     expect(await deleteLogFileForOwner(id1.toString(), ownerId.toString())).toBeNull();
+  });
+
+  it('finds distinct sorted loggers with pagination and search across owner files and by fileId', async () => {
+    const ownerId = new Types.ObjectId();
+    const fileId = new Types.ObjectId();
+
+    jest.spyOn(LogFileModel, 'aggregate').mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValueOnce([
+        {
+          items: [{ _id: 'auth' }, { _id: 'cache' }],
+          totalCount: [{ count: 3 }],
+        },
+      ]),
+    } as never);
+
+    expect(
+      await findDistinctLoggersForOwner({
+        ownerId: ownerId.toString(),
+        page: 1,
+        limit: 2,
+      }),
+    ).toEqual({
+      loggers: ['auth', 'cache'],
+      total: 3,
+    });
+
+    jest.spyOn(LogFileModel, 'findOne').mockReturnValueOnce({
+      lean: jest.fn().mockReturnValue({
+        exec: jest.fn().mockResolvedValueOnce({ _id: fileId }),
+      }),
+    } as never);
+    jest.spyOn(LogFileModel, 'aggregate').mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValueOnce([
+        {
+          items: [{ _id: 'nginx' }],
+          totalCount: [{ count: 1 }],
+        },
+      ]),
+    } as never);
+
+    expect(
+      await findDistinctLoggersForOwner({
+        ownerId: ownerId.toString(),
+        fileId: fileId.toString(),
+        search: 'ngi',
+        page: 1,
+        limit: 15,
+      }),
+    ).toEqual({
+      loggers: ['nginx'],
+      total: 1,
+    });
+
+    jest.spyOn(LogFileModel, 'aggregate').mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValueOnce([]),
+    } as never);
+
+    expect(
+      await findDistinctLoggersForOwner({
+        ownerId: ownerId.toString(),
+        page: 2,
+        limit: 15,
+      }),
+    ).toEqual({
+      loggers: [],
+      total: 0,
+    });
+
+    jest.spyOn(LogFileModel, 'findOne').mockReturnValueOnce({
+      lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce(null) }),
+    } as never);
+
+    expect(
+      await findDistinctLoggersForOwner({
+        ownerId: ownerId.toString(),
+        fileId: fileId.toString(),
+        page: 1,
+        limit: 15,
+      }),
+    ).toBeNull();
   });
 });

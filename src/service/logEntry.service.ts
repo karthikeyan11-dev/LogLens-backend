@@ -1,13 +1,15 @@
 import {
+  ALLOWED_LOG_ENTRIES_LIMITS,
   DEFAULT_LOG_ENTRIES_LIMIT,
+  DEFAULT_LOGGERS_LIMIT,
   LogEntrySortField,
   type LogSeverity,
-  MAX_CURSOR_PAGE_LIMIT,
+  MAX_LOGGERS_LIMIT,
   SortDirection,
 } from '../constants/log';
-import type { LogEntryListResponseDto } from '../dto/logs/log.dto';
+import type { LogEntryListResponseDto, LoggersResponseDto } from '../dto/logs/log.dto';
 import { findLogEntriesPaginated } from '../repo/logEntry.repo';
-import { findLogFileByIdForOwner } from '../repo/logFile.repo';
+import { findDistinctLoggersForOwner, findLogFileByIdForOwner } from '../repo/logFile.repo';
 import { toLogEntryDto } from '../transformer/logEntry.transformer';
 import { AppError } from '../utils/AppError';
 
@@ -26,8 +28,22 @@ export type ListLogEntriesInput = {
   readonly sortOrder?: SortDirection | undefined;
 };
 
-const clampLimit = (limit?: number): number =>
-  Math.min(Math.max(limit ?? DEFAULT_LOG_ENTRIES_LIMIT, 1), MAX_CURSOR_PAGE_LIMIT);
+export type ListLogEntryLoggersInput = {
+  readonly fileId?: string | undefined;
+  readonly search?: string | undefined;
+  readonly page?: number | undefined;
+  readonly limit?: number | undefined;
+};
+
+const validateLogEntriesLimit = (limit?: number): number => {
+  if (limit === undefined) {
+    return DEFAULT_LOG_ENTRIES_LIMIT;
+  }
+  if (!ALLOWED_LOG_ENTRIES_LIMITS.has(limit)) {
+    throw AppError.badRequest('Limit must be one of 20, 50, or 100');
+  }
+  return limit;
+};
 
 export const listAllLogEntriesService = async (
   ownerId: string,
@@ -44,7 +60,7 @@ export const listAllLogEntriesService = async (
     ownerId,
     logFileId: input.fileId,
     cursor: input.cursor,
-    limit: clampLimit(input.limit),
+    limit: validateLogEntriesLimit(input.limit),
     search: input.search,
     severity: input.severity,
     isMalformed: input.isMalformed,
@@ -76,7 +92,7 @@ export const listLogFileEntriesService = async (
     ownerId,
     logFileId: fileId,
     cursor: input.cursor,
-    limit: clampLimit(input.limit),
+    limit: validateLogEntriesLimit(input.limit),
     search: input.search,
     severity: input.severity,
     isMalformed: input.isMalformed,
@@ -91,5 +107,32 @@ export const listLogFileEntriesService = async (
   return {
     items: page.items.map(toLogEntryDto),
     pageInfo: page.pageInfo,
+  };
+};
+
+export const listLogEntryLoggersService = async (
+  ownerId: string,
+  input: ListLogEntryLoggersInput = {},
+): Promise<LoggersResponseDto> => {
+  const page = Math.max(input.page ?? 1, 1);
+  const limit = Math.min(Math.max(input.limit ?? DEFAULT_LOGGERS_LIMIT, 1), MAX_LOGGERS_LIMIT);
+
+  const result = await findDistinctLoggersForOwner({
+    ownerId,
+    fileId: input.fileId,
+    search: input.search,
+    page,
+    limit,
+  });
+  if (result === null) {
+    throw AppError.notFound('Log file not found');
+  }
+
+  return {
+    loggers: result.loggers,
+    page,
+    limit,
+    total: result.total,
+    hasMore: page * limit < result.total,
   };
 };
