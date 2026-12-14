@@ -9,6 +9,8 @@ import type {
   CheckEmailRequestDto,
   ForgotPasswordRequestDto,
   LoginRequestDto,
+  LogoutRequestDto,
+  RefreshTokenRequestDto,
   RegisterRequestDto,
   ResetPasswordRequestDto,
   UserProfileDto,
@@ -26,10 +28,18 @@ import {
   storeVerifiedResetToken,
 } from '../repo/otp.repo';
 import {
+  consumeRefreshSessionAtomically,
+  createRefreshSession,
+  findRefreshSessionByHash,
+  revokeAllRefreshSessionsForUser,
+  revokeRefreshSessionByHash,
+} from '../repo/refreshSession.repo';
+import {
   createUser,
   findUserByEmail,
   findUserById,
   findUserWithPasswordByEmail,
+  type SafeUserRecord,
   updateLastLogin,
   updateUserPassword,
 } from '../repo/user.repo';
@@ -57,7 +67,31 @@ const MIN_PASSWORD_LENGTH = 8;
 const MIN_NAME_LENGTH = 2;
 const MAX_NAME_LENGTH = 120;
 const MS_PER_MINUTE = 60_000;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const FORGOT_PASSWORD_SENT_MESSAGE = 'Verification code sent to your email.';
+
+const issueAuthSession = async (user: SafeUserRecord): Promise<AuthResponseDto> => {
+  const token = signAuthToken({
+    sub: user._id.toString(),
+    email: user.email,
+    role: user.role,
+  });
+  const refreshToken = generateResetToken();
+  const tokenHash = hashResetToken(refreshToken, env.jwtSecret);
+  const expiresAt = new Date(Date.now() + env.jwtRefreshExpiresDays * MS_PER_DAY);
+
+  await createRefreshSession({
+    userId: user._id.toString(),
+    tokenHash,
+    expiresAt,
+  });
+
+  return {
+    token,
+    refreshToken,
+    user: toUserProfileDto(user),
+  };
+};
 
 const normalizeAndValidateName = (rawName: string): string => {
   const normalized = rawName.trim();
@@ -160,18 +194,9 @@ export const registerUserService = async (input: RegisterRequestDto): Promise<Au
     role: UserRole.USER,
   });
 
-  const token = signAuthToken({
-    sub: user._id.toString(),
-    email: user.email,
-    role: user.role,
-  });
-
   await enqueueWelcomeEmail({ to: user.email, toName: user.name });
 
-  return {
-    token,
-    user: toUserProfileDto(user),
-  };
+  return issueAuthSession(user);
 };
 
 export const loginUserService = async (input: LoginRequestDto): Promise<AuthResponseDto> => {
@@ -197,18 +222,66 @@ export const loginUserService = async (input: LoginRequestDto): Promise<AuthResp
 
   await updateLastLogin(user._id.toString());
 
+  await enqueueWelcomeEmail({ to: user.email, toName: user.name });
+
+  return issueAuthSession(user);
+};
+
+export const refreshTokenService = async (
+  input: RefreshTokenRequestDto,
+): Promise<AuthResponseDto> => {
+  const now = new Date();
+  const incomingHash = hashResetToken(input.refreshToken, env.jwtSecret);
+  const nextRefreshToken = generateResetToken();
+  const nextTokenHash = hashResetToken(nextRefreshToken, env.jwtSecret);
+
+  const consumed = await consumeRefreshSessionAtomically(incomingHash, nextTokenHash, now);
+  if (!consumed) {
+    const existing = await findRefreshSessionByHash(incomingHash);
+    if (existing?.revokedAt) {
+      await revokeAllRefreshSessionsForUser(existing.userId, now);
+      logger.warn({ userId: existing.userId }, 'Refresh token reuse detected; sessions revoked');
+    }
+    throw AppError.unauthorized('Invalid or expired refresh token');
+  }
+
+  const user = await findUserById(consumed.userId);
+  if (!user) {
+    throw AppError.unauthorized('Invalid or expired refresh token');
+  }
+  if (!user.isActive) {
+    await revokeAllRefreshSessionsForUser(user._id.toString(), now);
+    throw AppError.forbidden('Account is deactivated');
+  }
+
   const token = signAuthToken({
     sub: user._id.toString(),
     email: user.email,
     role: user.role,
   });
-
-  await enqueueWelcomeEmail({ to: user.email, toName: user.name });
+  const expiresAt = new Date(now.getTime() + env.jwtRefreshExpiresDays * MS_PER_DAY);
+  await createRefreshSession({
+    userId: user._id.toString(),
+    tokenHash: nextTokenHash,
+    expiresAt,
+  });
 
   return {
     token,
+    refreshToken: nextRefreshToken,
     user: toUserProfileDto(user),
   };
+};
+
+export const logoutUserService = async (
+  userId: string,
+  input?: LogoutRequestDto,
+): Promise<MessageResponseDto> => {
+  if (input?.refreshToken) {
+    const tokenHash = hashResetToken(input.refreshToken, env.jwtSecret);
+    await revokeRefreshSessionByHash(tokenHash, userId);
+  }
+  return { message: 'Logged out successfully' };
 };
 
 export const getMeService = async (userId: string): Promise<UserProfileDto> => {
@@ -304,6 +377,7 @@ export const resetPasswordService = async (
 
   const passwordHash = await bcrypt.hash(input.newPassword, BCRYPT_SALT_ROUNDS);
   await updateUserPassword(user._id.toString(), passwordHash);
+  await revokeAllRefreshSessionsForUser(user._id.toString());
 
   logger.info({ userId: user._id.toString() }, 'User password reset completed');
   return { message: 'Password updated successfully' };

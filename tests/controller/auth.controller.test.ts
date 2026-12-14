@@ -4,6 +4,8 @@ import {
   forgotPassword,
   getMe,
   loginUser,
+  logoutUser,
+  refreshToken,
   registerUser,
   resetPassword,
   verifyOtp,
@@ -19,6 +21,8 @@ const createRes = <
     | 'checkEmail'
     | 'registerUser'
     | 'loginUser'
+    | 'refreshToken'
+    | 'logoutUser'
     | 'getMe'
     | 'forgotPassword'
     | 'verifyOtp'
@@ -36,6 +40,7 @@ const createRes = <
 describe('auth controller', () => {
   const authResult = {
     token: 'jwt-token',
+    refreshToken: 'refresh-token',
     user: {
       id: 'u1',
       email: 'dev@loglens.dev',
@@ -208,5 +213,49 @@ describe('auth controller', () => {
       next,
     );
     expect(next).toHaveBeenCalled();
+  });
+
+  it('refreshToken returns 200 and forwards errors', async () => {
+    jest.mocked(authService.refreshTokenService).mockResolvedValueOnce(authResult);
+    const { res, status, json } = createRes<'refreshToken'>();
+    const next = jest.fn();
+
+    await refreshToken(
+      { body: { refreshToken: 'refresh-token' } } as TypedRequest['refreshToken'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith(authResult);
+
+    jest.mocked(authService.refreshTokenService).mockRejectedValueOnce(new Error('fail'));
+    await refreshToken(
+      { body: { refreshToken: 'refresh-token' } } as TypedRequest['refreshToken'],
+      res,
+      next,
+    );
+    expect(next).toHaveBeenCalled();
+  });
+
+  it('logoutUser returns 200 and handles missing authUser or service errors', async () => {
+    const msg = { message: 'Logged out successfully' };
+    jest.mocked(authService.logoutUserService).mockResolvedValueOnce(msg);
+    const { res, status, json } = createRes<'logoutUser'>();
+    const next = jest.fn();
+
+    await logoutUser(
+      { authUser: { id: 'u1' }, body: { refreshToken: 'r1' } } as TypedRequest['logoutUser'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith(msg);
+
+    await logoutUser({ body: {} } as TypedRequest['logoutUser'], res, next);
+    expect(next).toHaveBeenCalled();
+
+    jest.mocked(authService.logoutUserService).mockRejectedValueOnce(new Error('fail'));
+    await logoutUser({ authUser: { id: 'u1' }, body: {} } as TypedRequest['logoutUser'], res, next);
+    expect(next).toHaveBeenCalledTimes(2);
   });
 });

@@ -5,6 +5,8 @@ export {
   forgotPassword,
   getMe,
   loginUser,
+  logoutUser,
+  refreshToken,
   registerUser,
   resetPassword,
   verifyOtp,
