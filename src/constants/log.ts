@@ -24,8 +24,11 @@ export const ALLOWED_LOG_EXTENSIONS = new Set(['.log', '.txt']);
 export const LOG_BINARY_SAMPLE_BYTES = 8192;
 
 export const DEFAULT_LOG_FILES_LIMIT = 20;
-export const DEFAULT_LOG_ENTRIES_LIMIT = 50;
+export const DEFAULT_LOG_ENTRIES_LIMIT = 20;
+export const ALLOWED_LOG_ENTRIES_LIMITS = new Set<number>([20, 50, 100]);
 export const MAX_CURSOR_PAGE_LIMIT = 100;
+export const DEFAULT_LOGGERS_LIMIT = 15;
+export const MAX_LOGGERS_LIMIT = 50;
 
 export const LogFileSortField = {
   CREATED_AT: 'createdAt',

@@ -42,6 +42,17 @@ export type UploadAndParseLogFileParams = {
   readonly file: UploadedLogFileInput | undefined;
 };
 
+export type ListLogFilesInput = {
+  readonly cursor?: string | undefined;
+  readonly limit?: number | undefined;
+  readonly search?: string | undefined;
+  readonly status?: ProcessingStatus | undefined;
+  readonly fromDate?: string | undefined;
+  readonly toDate?: string | undefined;
+  readonly sortBy?: LogFileSortField | undefined;
+  readonly sortOrder?: SortDirection | undefined;
+};
+
 const isBinaryBuffer = (buffer: Buffer): boolean => {
   const sampleLength = Math.min(buffer.length, LOG_BINARY_SAMPLE_BYTES);
   for (let i = 0; i < sampleLength; i += 1) {
@@ -143,6 +154,7 @@ export const processQueuedLogFileService = async (
       parsedEntryCount: parsed.parsedEntryCount,
       malformedLineCount: parsed.malformedLineCount,
       severityCounts: parsed.severityCounts,
+      loggers: parsed.loggers,
       earliestTimestamp: parsed.earliestTimestamp,
       latestTimestamp: parsed.latestTimestamp,
       processedAt: new Date(),
@@ -187,17 +199,6 @@ export const processQueuedLogFileService = async (
 
     throw err;
   }
-};
-
-export type ListLogFilesInput = {
-  readonly cursor?: string | undefined;
-  readonly limit?: number | undefined;
-  readonly search?: string | undefined;
-  readonly status?: ProcessingStatus | undefined;
-  readonly fromDate?: string | undefined;
-  readonly toDate?: string | undefined;
-  readonly sortBy?: LogFileSortField | undefined;
-  readonly sortOrder?: SortDirection | undefined;
 };
 
 export const listLogFilesService = async (

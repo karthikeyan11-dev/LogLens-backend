@@ -10,7 +10,11 @@ export {
   verifyOtp,
 } from '../controller/auth.controller';
 export { getHealth } from '../controller/health.controller';
-export { listAllLogEntries, listLogFileEntries } from '../controller/logEntry.controller';
+export {
+  listAllLogEntries,
+  listLogEntryLoggers,
+  listLogFileEntries,
+} from '../controller/logEntry.controller';
 export {
   deleteLogFile,
   getLogFileById,

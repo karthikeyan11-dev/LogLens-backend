@@ -1,0 +1,24 @@
+type: object
+additionalProperties: false
+required:
+  - loggers
+  - page
+  - limit
+  - total
+  - hasMore
+properties:
+  loggers:
+    type: array
+    items:
+      type: string
+  page:
+    type: integer
+    minimum: 1
+  limit:
+    type: integer
+    minimum: 1
+  total:
+    type: integer
+    minimum: 0
+  hasMore:
+    type: boolean

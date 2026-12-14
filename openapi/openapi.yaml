@@ -43,6 +43,8 @@ paths:
     $ref: ./paths/logs/uploadLogFile.yaml
   /logs/entries:
     $ref: ./paths/logs/listAllLogEntries.yaml
+  /logs/loggers:
+    $ref: ./paths/logs/listLogEntryLoggers.yaml
   /logs/{fileId}:
     $ref: ./paths/logs/logFileById.yaml
   /logs/{fileId}/entries:
@@ -92,3 +94,5 @@ components:
       $ref: ./schemas/logs/LogEntry.yaml
     LogEntryListResponse:
       $ref: ./schemas/logs/LogEntryListResponse.yaml
+    LoggersResponse:
+      $ref: ./schemas/logs/LoggersResponse.yaml

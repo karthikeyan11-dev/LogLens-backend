@@ -84,6 +84,7 @@ describe('logParser.service', () => {
     expect(result.processingStatus).toBe(ProcessingStatus.COMPLETED_WITH_ERRORS);
     expect(result.malformedLineCount).toBe(7);
     expect(result.parsedEntryCount).toBe(12);
+    expect(result.loggers).toEqual(['api', 'App', 'billing']);
     expect(result.entries.find((e) => e.rawContent === '{bad json')?.parseErrorReason).toBe(
       'Invalid JSON log line',
     );
@@ -92,5 +93,75 @@ describe('logParser.service', () => {
         ?.isMalformed,
     ).toBe(true);
     expect(result.entries.at(-1)?.message).toBe('Indented new entry starts fresh');
+  });
+
+  it('extracts loggers and UTC timestamps across syslog, JSON variants, ISO orders, and logfmt', () => {
+    const raw = [
+      'Dec 13 08:07:01 prod-api-01 nginx WARN: upstream timed out while reading response header',
+      'Dec 13 08:07:02 prod-api-01 sshd[1234]: Accepted publickey for deploy',
+      'Dec 31 23:59:59 prod-api-01 cron INFO: rollover check',
+      'Dec 99 08:00:00 prod-api-01 Invalid day of month',
+      'Feb 30 12:00:00 prod-api-01 Invalid calendar date',
+      '2026-12-13 10:00:00,123 [billing] ERROR (worker-2) Payment declined',
+      '2026-12-13T10:00:01Z ERROR (main) [auth-service] Token expired',
+      '2026-12-13T10:00:02Z WARN cache: Evicted 10 keys',
+      'ts=2026-12-13T10:00:03Z level=error logger=gateway msg="Upstream 502 error"',
+      'ts=2026-12-13T10:00:04Z msg="Logfmt without level"',
+      'level=warn service=worker msg="Logfmt without timestamp"',
+      '2026-12-13T10:00:06Z',
+      'key=only_one_pair',
+      'ts=2026-12-13T10:00:04Z level=info',
+      JSON.stringify({
+        ts: 1765620000,
+        level: 'info',
+        err: { message: 'Wrapped error' },
+        name: 'mailer',
+      }),
+      'null',
+      '{"msg":"only msg"}',
+      '[1,2,3]',
+      '123',
+      '{"level":"info","logger":"  ","msg":"Whitespace logger ignored"}',
+      '2026-12-13T10:00:05Z [  ] INFO Empty bracket logger ignored',
+    ].join('\n');
+
+    const result = parseLogContent(raw);
+
+    const nginxEntry = result.entries[0];
+    expect(nginxEntry?.logger).toBe('nginx');
+    expect(nginxEntry?.severity).toBe('WARN');
+    expect(nginxEntry?.message).toBe('upstream timed out while reading response header');
+    expect(nginxEntry?.timestamp?.toISOString().endsWith('-12-13T08:07:01.000Z')).toBe(true);
+
+    expect(result.entries[1]?.logger).toBe('sshd');
+    expect(result.entries[1]?.message).toBe('Accepted publickey for deploy');
+    expect(result.entries[3]?.isMalformed).toBe(true);
+    expect(result.entries[4]?.isMalformed).toBe(true);
+    expect(result.entries[5]?.logger).toBe('billing');
+    expect(result.entries[5]?.thread).toBe('worker-2');
+    expect(result.entries[5]?.timestamp?.toISOString()).toBe('2026-12-13T10:00:00.123Z');
+    expect(result.entries[6]?.logger).toBe('auth-service');
+    expect(result.entries[6]?.thread).toBe('main');
+    expect(result.entries[7]?.logger).toBe('cache');
+    expect(result.entries[8]?.logger).toBe('gateway');
+    expect(result.entries[8]?.message).toBe('Upstream 502 error');
+    expect(result.entries[9]?.severity).toBe('UNKNOWN');
+    expect(result.entries[10]?.logger).toBe('worker');
+    expect(result.entries[11]?.isMalformed).toBe(true);
+    expect(result.entries[14]?.logger).toBe('mailer');
+    expect(result.entries[14]?.message).toBe('Wrapped error');
+    expect(result.entries[14]?.timestamp?.getUTCFullYear()).toBe(2025);
+
+    expect(result.loggers).toEqual([
+      'auth-service',
+      'billing',
+      'cache',
+      'cron',
+      'gateway',
+      'mailer',
+      'nginx',
+      'sshd',
+      'worker',
+    ]);
   });
 });

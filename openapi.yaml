@@ -508,9 +508,11 @@ paths:
           required: false
           schema:
             type: integer
-            minimum: 1
-            maximum: 100
-            default: 50
+            enum:
+              - 20
+              - 50
+              - 100
+            default: 20
         - name: fileId
           in: query
           required: false
@@ -598,6 +600,73 @@ paths:
                 $ref: '#/components/schemas/LogEntryListResponse'
         '400':
           description: Invalid query parameters or cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Referenced log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/loggers:
+    get:
+      tags:
+        - Logs
+      summary: List distinct logger names across uploaded log files for the authenticated user
+      operationId: listLogEntryLoggers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 15
+      responses:
+        '200':
+          description: Paginated distinct sorted logger names
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoggersResponse'
+        '400':
+          description: Invalid query parameters
           content:
             application/json:
               schema:
@@ -736,9 +805,11 @@ paths:
           required: false
           schema:
             type: integer
-            minimum: 1
-            maximum: 100
-            default: 50
+            enum:
+              - 20
+              - 50
+              - 100
+            default: 20
         - name: search
           in: query
           required: false
@@ -1238,3 +1309,28 @@ components:
             $ref: '#/components/schemas/LogEntry'
         pageInfo:
           $ref: '#/components/schemas/CursorPageInfo'
+    LoggersResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - loggers
+        - page
+        - limit
+        - total
+        - hasMore
+      properties:
+        loggers:
+          type: array
+          items:
+            type: string
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        hasMore:
+          type: boolean
