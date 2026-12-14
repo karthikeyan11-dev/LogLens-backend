@@ -1,0 +1,40 @@
+type: object
+required:
+  - id
+  - email
+  - name
+  - role
+  - isActive
+  - deactivatedAt
+  - lastLoginAt
+  - createdAt
+properties:
+  id:
+    type: string
+    example: 65f0a1b2c3d4e5f600000001
+  email:
+    type: string
+    format: email
+    example: developer@example.com
+  name:
+    type: string
+    example: Alex Developer
+  role:
+    type: string
+    enum:
+      - USER
+      - SUPER_ADMIN
+  isActive:
+    type: boolean
+    example: true
+  deactivatedAt:
+    type: string
+    format: date-time
+    nullable: true
+  lastLoginAt:
+    type: string
+    format: date-time
+    nullable: true
+  createdAt:
+    type: string
+    format: date-time

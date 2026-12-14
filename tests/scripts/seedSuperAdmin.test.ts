@@ -21,7 +21,16 @@ describe('seedSuperAdmin', () => {
   });
 
   it('throws when required env vars are missing or password exceeds 72 UTF-8 bytes', async () => {
-    await expect(seedSuperAdmin()).rejects.toThrow('Provide SUPER_ADMIN_EMAIL');
+    const prevEmail = process.env.SUPER_ADMIN_EMAIL;
+    const prevPassword = process.env.SUPER_ADMIN_PASSWORD;
+    delete process.env.SUPER_ADMIN_EMAIL;
+    delete process.env.SUPER_ADMIN_PASSWORD;
+    try {
+      await expect(seedSuperAdmin()).rejects.toThrow('Provide SUPER_ADMIN_EMAIL');
+    } finally {
+      if (prevEmail !== undefined) process.env.SUPER_ADMIN_EMAIL = prevEmail;
+      if (prevPassword !== undefined) process.env.SUPER_ADMIN_PASSWORD = prevPassword;
+    }
     await expect(seedSuperAdmin({})).rejects.toThrow('Provide SUPER_ADMIN_EMAIL');
     expect(database.connectDatabase).not.toHaveBeenCalled();
 

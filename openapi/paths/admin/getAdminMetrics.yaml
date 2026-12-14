@@ -1,0 +1,32 @@
+get:
+  tags:
+    - Admin
+  summary: Get platform-wide user and log-processing metrics (Super Admin only)
+  operationId: getAdminMetrics
+  security:
+    - bearerAuth: []
+  responses:
+    '200':
+      description: Platform and log-processing metrics
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/admin/AdminMetricsResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '403':
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

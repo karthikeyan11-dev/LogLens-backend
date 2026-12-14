@@ -1,0 +1,97 @@
+get:
+  tags:
+    - Admin
+  summary: List and search user accounts with safe metadata (Super Admin only)
+  operationId: listAdminUsers
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        enum:
+          - 10
+          - 20
+          - 50
+        default: 20
+    - name: search
+      in: query
+      required: false
+      allowReserved: true
+      description: Case-insensitive search on user name or email
+      schema:
+        type: string
+        maxLength: 200
+    - name: role
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - USER
+          - SUPER_ADMIN
+    - name: isActive
+      in: query
+      required: false
+      schema:
+        type: boolean
+    - name: sortBy
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - createdAt
+          - name
+          - email
+          - lastLoginAt
+        default: createdAt
+    - name: sortOrder
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - asc
+          - desc
+        default: desc
+  responses:
+    '200':
+      description: Paginated list of user accounts
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/admin/AdminUserListResponse.yaml
+    '400':
+      description: Invalid query parameters
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '403':
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

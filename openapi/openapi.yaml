@@ -19,6 +19,8 @@ tags:
     description: User registration, login, password reset, and authenticated profile endpoints
   - name: Logs
     description: Log file upload, parsing, and investigation endpoints
+  - name: Admin
+    description: Super Admin user management and platform-wide metrics endpoints
 
 paths:
   /health:
@@ -61,6 +63,12 @@ paths:
     $ref: ./paths/logs/getFileAnalytics.yaml
   /logs/{fileId}/export:
     $ref: ./paths/logs/exportLogFileCsv.yaml
+  /admin/users:
+    $ref: ./paths/admin/listAdminUsers.yaml
+  /admin/users/{userId}/status:
+    $ref: ./paths/admin/updateAdminUserStatus.yaml
+  /admin/metrics:
+    $ref: ./paths/admin/getAdminMetrics.yaml
 
 components:
   securitySchemes:
@@ -118,5 +126,13 @@ components:
       $ref: ./schemas/logs/ErrorGroupListResponse.yaml
     TimelineBucket:
       $ref: ./schemas/logs/TimelineBucket.yaml
+    AdminUserSummary:
+      $ref: ./schemas/admin/AdminUserSummary.yaml
+    AdminUserListResponse:
+      $ref: ./schemas/admin/AdminUserListResponse.yaml
+    UpdateUserStatusRequest:
+      $ref: ./schemas/admin/UpdateUserStatusRequest.yaml
+    AdminMetricsResponse:
+      $ref: ./schemas/admin/AdminMetricsResponse.yaml
     LogAnalyticsResponse:
       $ref: ./schemas/logs/LogAnalyticsResponse.yaml

@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { type PipelineStage, Types } from 'mongoose';
 
 import { LogFileSortField, ProcessingStatus, SortDirection } from '../constants/log';
 import { LogFileModel } from '../model/logFile.model';
@@ -112,7 +112,7 @@ export const createLogFile = async (input: CreateLogFileInput): Promise<LogFileR
     processingStatus: ProcessingStatus.PENDING,
   });
 
-  return created.toObject() as unknown as LogFileRecord;
+  return created.toObject<LogFileRecord>();
 };
 
 export const markLogFileProcessing = async (logFileId: string): Promise<void> => {
@@ -283,7 +283,7 @@ export const findDistinctLoggersForOwner = async (
     matchStage._id = fileObjectId;
   }
 
-  const pipeline: Record<string, unknown>[] = [{ $match: matchStage }, { $unwind: '$loggers' }];
+  const pipeline: PipelineStage[] = [{ $match: matchStage }, { $unwind: '$loggers' }];
 
   const trimmedSearch = query.search?.trim();
   if (trimmedSearch) {
@@ -308,9 +308,7 @@ export const findDistinctLoggersForOwner = async (
     },
   );
 
-  const [aggregated] = await LogFileModel.aggregate<LoggersFacetAggregationResult>(
-    pipeline as never,
-  ).exec();
+  const [aggregated] = await LogFileModel.aggregate<LoggersFacetAggregationResult>(pipeline).exec();
 
   const loggers = (aggregated?.items ?? []).map((entry) => entry._id);
   const total = aggregated?.totalCount[0]?.count ?? 0;
