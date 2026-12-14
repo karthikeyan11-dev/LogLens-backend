@@ -1,0 +1,72 @@
+type: object
+additionalProperties: false
+required:
+  - id
+  - logFileId
+  - lineNumber
+  - endLineNumber
+  - timestamp
+  - severity
+  - rawSeverity
+  - message
+  - rawContent
+  - logger
+  - thread
+  - normalizedMessage
+  - fingerprint
+  - isMalformed
+  - parseErrorReason
+  - createdAt
+properties:
+  id:
+    type: string
+  logFileId:
+    type: string
+  lineNumber:
+    type: integer
+    minimum: 1
+  endLineNumber:
+    type: integer
+    minimum: 1
+  timestamp:
+    type: string
+    format: date-time
+    nullable: true
+  severity:
+    type: string
+    nullable: true
+    enum:
+      - ERROR
+      - WARN
+      - INFO
+      - DEBUG
+      - TRACE
+      - FATAL
+      - UNKNOWN
+  rawSeverity:
+    type: string
+    nullable: true
+  message:
+    type: string
+  rawContent:
+    type: string
+  logger:
+    type: string
+    nullable: true
+  thread:
+    type: string
+    nullable: true
+  normalizedMessage:
+    type: string
+    nullable: true
+  fingerprint:
+    type: string
+    nullable: true
+  isMalformed:
+    type: boolean
+  parseErrorReason:
+    type: string
+    nullable: true
+  createdAt:
+    type: string
+    format: date-time

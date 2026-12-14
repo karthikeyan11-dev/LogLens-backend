@@ -1,0 +1,91 @@
+get:
+  tags:
+    - Logs
+  summary: Get metadata and processing status for a specific log file
+  operationId: getLogFileById
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: fileId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-fA-F]{24}$'
+  responses:
+    '200':
+      description: Log file metadata summary
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/logs/LogFileSummary.yaml
+    '400':
+      description: Invalid fileId format
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '404':
+      description: Log file not found
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+
+delete:
+  tags:
+    - Logs
+  summary: Delete a log file and all of its parsed entries
+  operationId: deleteLogFile
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: fileId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-fA-F]{24}$'
+  responses:
+    '200':
+      description: Log file deleted successfully
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/MessageResponse.yaml
+    '400':
+      description: Invalid fileId format
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '404':
+      description: Log file not found
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

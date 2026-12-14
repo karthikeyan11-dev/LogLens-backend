@@ -2,15 +2,22 @@ import path from 'node:path';
 
 import {
   ALLOWED_LOG_EXTENSIONS,
+  DEFAULT_LOG_FILES_LIMIT,
   LOG_BINARY_SAMPLE_BYTES,
+  LogFileSortField,
+  MAX_CURSOR_PAGE_LIMIT,
   ProcessingStatus,
+  SortDirection,
 } from '../constants/log';
 import { LOG_UPLOAD_DIRECTORY } from '../constants/storage';
-import type { LogFileSummaryDto } from '../dto/logs/log.dto';
+import type { LogFileListResponseDto, LogFileSummaryDto } from '../dto/logs/log.dto';
 import { getLogProcessingQueue, type LogProcessingJobData } from '../queue/logProcessing.queue';
-import { insertLogEntriesBatch } from '../repo/logEntry.repo';
+import { deleteLogEntriesByFileId, insertLogEntriesBatch } from '../repo/logEntry.repo';
 import {
   createLogFile,
+  deleteLogFileForOwner,
+  findLogFileByIdForOwner,
+  findLogFilesPaginated,
   markLogFileCompleted,
   markLogFileFailed,
   markLogFileProcessing,
@@ -180,4 +187,60 @@ export const processQueuedLogFileService = async (
 
     throw err;
   }
+};
+
+export type ListLogFilesInput = {
+  readonly cursor?: string | undefined;
+  readonly limit?: number | undefined;
+  readonly search?: string | undefined;
+  readonly status?: ProcessingStatus | undefined;
+  readonly fromDate?: string | undefined;
+  readonly toDate?: string | undefined;
+  readonly sortBy?: LogFileSortField | undefined;
+  readonly sortOrder?: SortDirection | undefined;
+};
+
+export const listLogFilesService = async (
+  ownerId: string,
+  input: ListLogFilesInput,
+): Promise<LogFileListResponseDto> => {
+  const limit = Math.min(
+    Math.max(input.limit ?? DEFAULT_LOG_FILES_LIMIT, 1),
+    MAX_CURSOR_PAGE_LIMIT,
+  );
+  const page = await findLogFilesPaginated({
+    ownerId,
+    cursor: input.cursor,
+    limit,
+    search: input.search,
+    status: input.status,
+    fromDate: input.fromDate,
+    toDate: input.toDate,
+    sortBy: input.sortBy ?? LogFileSortField.CREATED_AT,
+    sortOrder: input.sortOrder ?? SortDirection.DESC,
+  });
+
+  return {
+    items: page.items.map(toLogFileSummaryDto),
+    pageInfo: page.pageInfo,
+  };
+};
+
+export const getLogFileByIdService = async (
+  ownerId: string,
+  fileId: string,
+): Promise<LogFileSummaryDto> => {
+  const doc = await findLogFileByIdForOwner(fileId, ownerId);
+  if (!doc) {
+    throw AppError.notFound('Log file not found');
+  }
+  return toLogFileSummaryDto(doc);
+};
+
+export const deleteLogFileService = async (ownerId: string, fileId: string): Promise<void> => {
+  const deleted = await deleteLogFileForOwner(fileId, ownerId);
+  if (!deleted) {
+    throw AppError.notFound('Log file not found');
+  }
+  await deleteLogEntriesByFileId(fileId, ownerId);
 };

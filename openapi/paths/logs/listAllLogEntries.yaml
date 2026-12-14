@@ -1,0 +1,130 @@
+get:
+  tags:
+    - Logs
+  summary: List parsed log entries across all files owned by the authenticated user
+  operationId: listAllLogEntries
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    - name: fileId
+      in: query
+      required: false
+      schema:
+        type: string
+        pattern: '^[0-9a-fA-F]{24}$'
+    - name: search
+      in: query
+      required: false
+      allowReserved: true
+      description: Token-based full-text search across message and rawContent using MongoDB $text index
+      schema:
+        type: string
+        maxLength: 200
+    - name: severity
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - ERROR
+          - WARN
+          - INFO
+          - DEBUG
+          - TRACE
+          - FATAL
+          - UNKNOWN
+    - name: isMalformed
+      in: query
+      required: false
+      schema:
+        type: boolean
+    - name: logger
+      in: query
+      required: false
+      allowReserved: true
+      schema:
+        type: string
+        maxLength: 120
+    - name: fingerprint
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 128
+    - name: fromDate
+      in: query
+      required: false
+      allowReserved: true
+      schema:
+        type: string
+        format: date-time
+    - name: toDate
+      in: query
+      required: false
+      allowReserved: true
+      schema:
+        type: string
+        format: date-time
+    - name: sortBy
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - timestamp
+          - lineNumber
+          - severity
+        default: timestamp
+    - name: sortOrder
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - asc
+          - desc
+        default: desc
+  responses:
+    '200':
+      description: Paginated list of parsed log entries
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/logs/LogEntryListResponse.yaml
+    '400':
+      description: Invalid query parameters or cursor
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '404':
+      description: Referenced log file not found
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

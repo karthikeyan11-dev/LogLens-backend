@@ -7,6 +7,9 @@ import * as logFileRepo from '../../src/repo/logFile.repo';
 import * as userRepo from '../../src/repo/user.repo';
 import * as emailService from '../../src/service/email.service';
 import {
+  deleteLogFileService,
+  getLogFileByIdService,
+  listLogFilesService,
   processQueuedLogFileService,
   uploadLogFileAsyncService,
 } from '../../src/service/logFile.service';
@@ -276,6 +279,53 @@ describe('logFile.service', () => {
     expect(logFileRepo.markLogFileFailed).toHaveBeenLastCalledWith(
       fileId.toString(),
       'Log parsing failed',
+    );
+  });
+
+  it('lists, retrieves, and deletes log files with ownership enforcement', async () => {
+    const doc: logFileRepo.LogFileRecord = {
+      _id: fileId,
+      ownerId: new Types.ObjectId(ownerId),
+      originalFilename: 'app.log',
+      mimeType: 'text/plain',
+      fileSizeBytes: 10,
+      processingStatus: ProcessingStatus.COMPLETED,
+      processingError: null,
+      totalLineCount: 1,
+      parsedEntryCount: 1,
+      malformedLineCount: 0,
+      severityCounts: { error: 0, warn: 0, info: 1, debug: 0, trace: 0, fatal: 0, unknown: 0 },
+      earliestTimestamp: now,
+      latestTimestamp: now,
+      processedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    jest.mocked(logFileRepo.findLogFilesPaginated).mockResolvedValueOnce({
+      items: [doc],
+      pageInfo: { limit: 20, nextCursor: null, hasNextPage: false },
+    });
+    const listResult = await listLogFilesService(ownerId, {});
+    expect(listResult.items).toHaveLength(1);
+
+    jest.mocked(logFileRepo.findLogFileByIdForOwner).mockResolvedValueOnce(doc);
+    const single = await getLogFileByIdService(ownerId, fileId.toString());
+    expect(single.id).toBe(fileId.toString());
+
+    jest.mocked(logFileRepo.findLogFileByIdForOwner).mockResolvedValueOnce(null);
+    await expect(getLogFileByIdService(ownerId, fileId.toString())).rejects.toThrow(
+      'Log file not found',
+    );
+
+    jest.mocked(logFileRepo.deleteLogFileForOwner).mockResolvedValueOnce(doc);
+    jest.mocked(logEntryRepo.deleteLogEntriesByFileId).mockResolvedValueOnce();
+    await deleteLogFileService(ownerId, fileId.toString());
+    expect(logEntryRepo.deleteLogEntriesByFileId).toHaveBeenCalledWith(fileId.toString(), ownerId);
+
+    jest.mocked(logFileRepo.deleteLogFileForOwner).mockResolvedValueOnce(null);
+    await expect(deleteLogFileService(ownerId, fileId.toString())).rejects.toThrow(
+      'Log file not found',
     );
   });
 });

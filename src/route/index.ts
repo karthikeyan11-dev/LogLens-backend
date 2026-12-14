@@ -10,6 +10,12 @@ export {
   verifyOtp,
 } from '../controller/auth.controller';
 export { getHealth } from '../controller/health.controller';
-export { uploadLogFile } from '../controller/logFile.controller';
+export { listAllLogEntries, listLogFileEntries } from '../controller/logEntry.controller';
+export {
+  deleteLogFile,
+  getLogFileById,
+  listLogFiles,
+  uploadLogFile,
+} from '../controller/logFile.controller';
 
 export const roleRegistry: Record<string, UserRole[]> = {};

@@ -331,6 +331,107 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /logs:
+    get:
+      tags:
+        - Logs
+      summary: List uploaded log files for the authenticated user
+      operationId: listLogFiles
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: search
+          in: query
+          required: false
+          allowReserved: true
+          description: Case-insensitive filename substring search on originalFilename
+          schema:
+            type: string
+            maxLength: 200
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - PROCESSING
+              - COMPLETED
+              - COMPLETED_WITH_ERRORS
+              - FAILED
+        - name: fromDate
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            format: date-time
+        - name: toDate
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            format: date-time
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - createdAt
+              - originalFilename
+              - fileSizeBytes
+              - parsedEntryCount
+              - processingStatus
+            default: createdAt
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+      responses:
+        '200':
+          description: Paginated list of uploaded log file summaries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogFileListResponse'
+        '400':
+          description: Invalid query parameters or cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /logs/upload:
     post:
       tags:
@@ -388,6 +489,359 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /logs/entries:
+    get:
+      tags:
+        - Logs
+      summary: List parsed log entries across all files owned by the authenticated user
+      operationId: listAllLogEntries
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: fileId
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+        - name: search
+          in: query
+          required: false
+          allowReserved: true
+          description: Token-based full-text search across message and rawContent using MongoDB $text index
+          schema:
+            type: string
+            maxLength: 200
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - ERROR
+              - WARN
+              - INFO
+              - DEBUG
+              - TRACE
+              - FATAL
+              - UNKNOWN
+        - name: isMalformed
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: logger
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            maxLength: 120
+        - name: fingerprint
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 128
+        - name: fromDate
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            format: date-time
+        - name: toDate
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            format: date-time
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - timestamp
+              - lineNumber
+              - severity
+            default: timestamp
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+      responses:
+        '200':
+          description: Paginated list of parsed log entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogEntryListResponse'
+        '400':
+          description: Invalid query parameters or cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Referenced log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/{fileId}:
+    get:
+      tags:
+        - Logs
+      summary: Get metadata and processing status for a specific log file
+      operationId: getLogFileById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+      responses:
+        '200':
+          description: Log file metadata summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogFileSummary'
+        '400':
+          description: Invalid fileId format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+        - Logs
+      summary: Delete a log file and all of its parsed entries
+      operationId: deleteLogFile
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+      responses:
+        '200':
+          description: Log file deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Invalid fileId format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/{fileId}/entries:
+    get:
+      tags:
+        - Logs
+      summary: List parsed log entries for a specific uploaded log file
+      operationId: listLogFileEntries
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: search
+          in: query
+          required: false
+          allowReserved: true
+          description: Token-based full-text search across message and rawContent using MongoDB $text index
+          schema:
+            type: string
+            maxLength: 200
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - ERROR
+              - WARN
+              - INFO
+              - DEBUG
+              - TRACE
+              - FATAL
+              - UNKNOWN
+        - name: isMalformed
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: logger
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            maxLength: 120
+        - name: fingerprint
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 128
+        - name: fromDate
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            format: date-time
+        - name: toDate
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            format: date-time
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - timestamp
+              - lineNumber
+              - severity
+            default: lineNumber
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+      responses:
+        '200':
+          description: Paginated list of parsed log entries for the log file
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogEntryListResponse'
+        '400':
+          description: Invalid path/query parameters or cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerAuth:
@@ -427,6 +881,22 @@ components:
         message:
           type: string
           example: Operation completed successfully
+    CursorPageInfo:
+      type: object
+      additionalProperties: false
+      required:
+        - limit
+        - nextCursor
+        - hasNextPage
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+        nextCursor:
+          type: string
+          nullable: true
+        hasNextPage:
+          type: boolean
     UserProfile:
       type: object
       required:
@@ -669,3 +1139,102 @@ components:
         createdAt:
           type: string
           format: date-time
+    LogFileListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - pageInfo
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogFileSummary'
+        pageInfo:
+          $ref: '#/components/schemas/CursorPageInfo'
+    LogEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - logFileId
+        - lineNumber
+        - endLineNumber
+        - timestamp
+        - severity
+        - rawSeverity
+        - message
+        - rawContent
+        - logger
+        - thread
+        - normalizedMessage
+        - fingerprint
+        - isMalformed
+        - parseErrorReason
+        - createdAt
+      properties:
+        id:
+          type: string
+        logFileId:
+          type: string
+        lineNumber:
+          type: integer
+          minimum: 1
+        endLineNumber:
+          type: integer
+          minimum: 1
+        timestamp:
+          type: string
+          format: date-time
+          nullable: true
+        severity:
+          type: string
+          nullable: true
+          enum:
+            - ERROR
+            - WARN
+            - INFO
+            - DEBUG
+            - TRACE
+            - FATAL
+            - UNKNOWN
+        rawSeverity:
+          type: string
+          nullable: true
+        message:
+          type: string
+        rawContent:
+          type: string
+        logger:
+          type: string
+          nullable: true
+        thread:
+          type: string
+          nullable: true
+        normalizedMessage:
+          type: string
+          nullable: true
+        fingerprint:
+          type: string
+          nullable: true
+        isMalformed:
+          type: boolean
+        parseErrorReason:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    LogEntryListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - pageInfo
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogEntry'
+        pageInfo:
+          $ref: '#/components/schemas/CursorPageInfo'
