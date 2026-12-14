@@ -1,6 +1,11 @@
 import { Types } from 'mongoose';
 
-import { LogEntrySortField, type LogSeverity, SortDirection } from '../constants/log';
+import {
+  LogEntrySortField,
+  LogSeverity,
+  SortDirection,
+  type TimelineGranularity,
+} from '../constants/log';
 import { LogEntryModel } from '../model/logEntry.model';
 import type { ParsedLogEntryInput } from '../service/logParser.service';
 import {
@@ -45,6 +50,20 @@ export type FindLogEntriesQuery = {
   readonly toDate?: string | undefined;
   readonly sortBy: LogEntrySortField;
   readonly sortOrder: SortDirection;
+};
+
+export type TimelineAggregationRow = {
+  readonly _id: Date;
+  readonly total: number;
+  readonly error: number;
+  readonly warn: number;
+  readonly info: number;
+  readonly other: number;
+};
+
+export type TimelineAggregationResult = {
+  readonly buckets: TimelineAggregationRow[];
+  readonly untimestampedCount: number;
 };
 
 const DEFAULT_BATCH_SIZE = 1000;
@@ -170,3 +189,79 @@ export const deleteLogEntriesByFileId = async (
     ownerId: new Types.ObjectId(ownerId),
   }).exec();
 };
+
+export const aggregateTimelineBuckets = async (
+  ownerId: string,
+  granularity: TimelineGranularity,
+  logFileId?: string,
+): Promise<TimelineAggregationResult> => {
+  const baseMatch: Record<string, unknown> = {
+    ownerId: new Types.ObjectId(ownerId),
+  };
+  if (logFileId) {
+    baseMatch.logFileId = new Types.ObjectId(logFileId);
+  }
+
+  const [buckets, untimestampedCount] = await Promise.all([
+    LogEntryModel.aggregate<TimelineAggregationRow>([
+      { $match: { ...baseMatch, timestamp: { $ne: null } } },
+      {
+        $group: {
+          _id: {
+            $dateTrunc: {
+              date: '$timestamp',
+              unit: granularity,
+            },
+          },
+          total: { $sum: 1 },
+          error: {
+            $sum: {
+              $cond: [{ $in: ['$severity', [LogSeverity.ERROR, LogSeverity.FATAL]] }, 1, 0],
+            },
+          },
+          warn: {
+            $sum: {
+              $cond: [{ $eq: ['$severity', LogSeverity.WARN] }, 1, 0],
+            },
+          },
+          info: {
+            $sum: {
+              $cond: [{ $eq: ['$severity', LogSeverity.INFO] }, 1, 0],
+            },
+          },
+          other: {
+            $sum: {
+              $cond: [
+                {
+                  $in: [
+                    '$severity',
+                    [LogSeverity.DEBUG, LogSeverity.TRACE, LogSeverity.UNKNOWN, null],
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]).exec(),
+    LogEntryModel.countDocuments({ ...baseMatch, timestamp: null }).exec(),
+  ]);
+
+  return { buckets, untimestampedCount };
+};
+
+export const findMalformedEntriesByFile = async (
+  logFileId: string,
+  ownerId: string,
+): Promise<LogEntryRecord[]> =>
+  LogEntryModel.find({
+    logFileId: new Types.ObjectId(logFileId),
+    ownerId: new Types.ObjectId(ownerId),
+    isMalformed: true,
+  })
+    .sort({ lineNumber: 1, _id: 1 })
+    .lean<LogEntryRecord[]>()
+    .exec();

@@ -1,0 +1,45 @@
+get:
+  tags:
+    - Logs
+  summary: Export a structured CSV investigation report for an owned log file
+  operationId: exportLogFileCsv
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: fileId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-fA-F]{24}$'
+  responses:
+    '200':
+      description: CSV investigation report
+      content:
+        text/csv:
+          schema:
+            type: string
+    '400':
+      description: Invalid fileId parameter
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '404':
+      description: Log file not found
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

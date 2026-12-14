@@ -1,10 +1,17 @@
 import { Types } from 'mongoose';
 
-import { LogEntrySortField, LogSeverity, SortDirection } from '../../src/constants/log';
+import {
+  LogEntrySortField,
+  LogSeverity,
+  SortDirection,
+  TimelineGranularity,
+} from '../../src/constants/log';
 import { LogEntryModel } from '../../src/model/logEntry.model';
 import {
+  aggregateTimelineBuckets,
   deleteLogEntriesByFileId,
   findLogEntriesPaginated,
+  findMalformedEntriesByFile,
   insertLogEntriesBatch,
   type LogEntryRecord,
 } from '../../src/repo/logEntry.repo';
@@ -146,5 +153,45 @@ describe('logEntry.repo', () => {
     jest.spyOn(LogEntryModel, 'deleteMany').mockReturnValueOnce({ exec: execDelete } as never);
     await deleteLogEntriesByFileId(logFileId.toString(), ownerId.toString());
     expect(execDelete).toHaveBeenCalled();
+  });
+
+  it('aggregates timeline buckets and fetches malformed entries for a file', async () => {
+    const ownerId = new Types.ObjectId().toString();
+    const fileId = new Types.ObjectId().toString();
+    const bucketDate = new Date('2026-12-14T10:00:00.000Z');
+
+    jest.spyOn(LogEntryModel, 'aggregate').mockReturnValueOnce({
+      exec: jest
+        .fn()
+        .mockResolvedValueOnce([
+          { _id: bucketDate, total: 5, error: 2, warn: 1, info: 2, other: 0 },
+        ]),
+    } as never);
+    jest.spyOn(LogEntryModel, 'countDocuments').mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValueOnce(1),
+    } as never);
+
+    expect(await aggregateTimelineBuckets(ownerId, TimelineGranularity.HOUR, fileId)).toEqual({
+      buckets: [{ _id: bucketDate, total: 5, error: 2, warn: 1, info: 2, other: 0 }],
+      untimestampedCount: 1,
+    });
+
+    jest.spyOn(LogEntryModel, 'aggregate').mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValueOnce([]),
+    } as never);
+    jest.spyOn(LogEntryModel, 'countDocuments').mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValueOnce(0),
+    } as never);
+    expect(await aggregateTimelineBuckets(ownerId, TimelineGranularity.DAY)).toEqual({
+      buckets: [],
+      untimestampedCount: 0,
+    });
+
+    jest.spyOn(LogEntryModel, 'find').mockReturnValueOnce({
+      sort: jest.fn().mockReturnValue({
+        lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce([]) }),
+      }),
+    } as never);
+    expect(await findMalformedEntriesByFile(fileId, ownerId)).toEqual([]);
   });
 });

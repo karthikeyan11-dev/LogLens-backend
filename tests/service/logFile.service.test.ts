@@ -2,6 +2,7 @@ import { Types } from 'mongoose';
 
 import { ProcessingStatus } from '../../src/constants/log';
 import * as logProcessingQueueModule from '../../src/queue/logProcessing.queue';
+import * as errorGroupRepo from '../../src/repo/errorGroup.repo';
 import * as logEntryRepo from '../../src/repo/logEntry.repo';
 import * as logFileRepo from '../../src/repo/logFile.repo';
 import * as userRepo from '../../src/repo/user.repo';
@@ -15,6 +16,7 @@ import {
 } from '../../src/service/logFile.service';
 import * as storageModule from '../../src/storage';
 
+jest.mock('../../src/repo/errorGroup.repo');
 jest.mock('../../src/repo/logFile.repo');
 jest.mock('../../src/repo/logEntry.repo');
 jest.mock('../../src/repo/user.repo');
@@ -186,8 +188,14 @@ describe('logFile.service', () => {
     );
   });
 
-  it('processes queued log file, notifies owner on completion and failure', async () => {
-    const content = '2026-12-13T10:00:00Z INFO [App] Ready';
+  it('processes queued log file, persists grouped errors, and notifies owner on completion and failure', async () => {
+    const content = [
+      '2026-12-13T10:00:00Z INFO [App] Ready',
+      '2026-12-13T10:05:00Z ERROR [Billing] Connection to 10.0.0.1 failed',
+      '2026-12-13T10:02:00Z ERROR [Billing] Connection to 10.0.0.2 failed',
+      '2026-12-13T10:08:00Z ERROR [Billing] Connection to 10.0.0.3 failed',
+      '2026-12-13T10:03:00Z ERROR [Billing] Connection to 10.0.0.4 failed',
+    ].join('\n');
     const completedRecord: logFileRepo.LogFileRecord = {
       _id: fileId,
       ownerId: new Types.ObjectId(ownerId),
@@ -218,6 +226,7 @@ describe('logFile.service', () => {
     jest.spyOn(storageModule, 'getStorageProvider').mockReturnValue(storageMock);
     jest.mocked(logFileRepo.markLogFileProcessing).mockResolvedValue();
     jest.mocked(logEntryRepo.insertLogEntriesBatch).mockResolvedValue();
+    jest.mocked(errorGroupRepo.replaceErrorGroupsForFile).mockResolvedValue();
     jest.mocked(logFileRepo.markLogFileCompleted).mockResolvedValueOnce(completedRecord);
     jest.mocked(userRepo.findUserById).mockResolvedValueOnce({
       _id: new Types.ObjectId(ownerId),
@@ -235,6 +244,18 @@ describe('logFile.service', () => {
 
     await processQueuedLogFileService(jobData);
     expect(logFileRepo.markLogFileProcessing).toHaveBeenCalledWith(fileId.toString());
+    expect(errorGroupRepo.replaceErrorGroupsForFile).toHaveBeenCalledWith(
+      fileId.toString(),
+      ownerId,
+      [
+        expect.objectContaining({
+          occurrenceCount: 4,
+          normalizedMessage: 'Connection to <ip> failed',
+          firstSeenAt: new Date('2026-12-13T10:02:00.000Z'),
+          lastSeenAt: new Date('2026-12-13T10:08:00.000Z'),
+        }),
+      ],
+    );
     expect(emailService.enqueueLogProcessedEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: 'dev@loglens.dev',
@@ -323,8 +344,13 @@ describe('logFile.service', () => {
 
     jest.mocked(logFileRepo.deleteLogFileForOwner).mockResolvedValueOnce(doc);
     jest.mocked(logEntryRepo.deleteLogEntriesByFileId).mockResolvedValueOnce();
+    jest.mocked(errorGroupRepo.deleteErrorGroupsByFileId).mockResolvedValueOnce();
     await deleteLogFileService(ownerId, fileId.toString());
     expect(logEntryRepo.deleteLogEntriesByFileId).toHaveBeenCalledWith(fileId.toString(), ownerId);
+    expect(errorGroupRepo.deleteErrorGroupsByFileId).toHaveBeenCalledWith(
+      fileId.toString(),
+      ownerId,
+    );
 
     jest.mocked(logFileRepo.deleteLogFileForOwner).mockResolvedValueOnce(null);
     await expect(deleteLogFileService(ownerId, fileId.toString())).rejects.toThrow(

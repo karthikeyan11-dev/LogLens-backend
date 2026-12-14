@@ -29,6 +29,24 @@ export const ALLOWED_LOG_ENTRIES_LIMITS = new Set<number>([20, 50, 100]);
 export const MAX_CURSOR_PAGE_LIMIT = 100;
 export const DEFAULT_LOGGERS_LIMIT = 15;
 export const MAX_LOGGERS_LIMIT = 50;
+export const DEFAULT_ERROR_GROUPS_LIMIT = 10;
+export const MAX_ERROR_GROUPS_LIMIT = 50;
+export const TIMELINE_AUTO_HOURLY_SPAN_MS = 48 * 60 * 60 * 1000;
+
+export const ErrorGroupSortField = {
+  OCCURRENCE_COUNT: 'occurrenceCount',
+  LAST_SEEN_AT: 'lastSeenAt',
+  FIRST_SEEN_AT: 'firstSeenAt',
+} as const;
+
+export type ErrorGroupSortField = (typeof ErrorGroupSortField)[keyof typeof ErrorGroupSortField];
+
+export const TimelineGranularity = {
+  HOUR: 'hour',
+  DAY: 'day',
+} as const;
+
+export type TimelineGranularity = (typeof TimelineGranularity)[keyof typeof TimelineGranularity];
 
 export const LogFileSortField = {
   CREATED_AT: 'createdAt',

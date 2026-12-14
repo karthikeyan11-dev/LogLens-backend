@@ -81,6 +81,28 @@ type LoggersFacetAggregationResult = {
   readonly totalCount: { count: number }[];
 };
 
+export type WorkspaceSeverityAggregation = {
+  readonly severityCounts: SeverityCountsMap;
+  readonly totalParsedEntries: number;
+  readonly malformedLineCount: number;
+  readonly earliestTimestamp: Date | null;
+  readonly latestTimestamp: Date | null;
+};
+
+type WorkspaceSeverityAggregationRow = {
+  readonly error: number;
+  readonly warn: number;
+  readonly info: number;
+  readonly debug: number;
+  readonly trace: number;
+  readonly fatal: number;
+  readonly unknown: number;
+  readonly totalParsedEntries: number;
+  readonly malformedLineCount: number;
+  readonly earliestTimestamp: Date | null;
+  readonly latestTimestamp: Date | null;
+};
+
 export const createLogFile = async (input: CreateLogFileInput): Promise<LogFileRecord> => {
   const created = await LogFileModel.create({
     ownerId: input.ownerId,
@@ -294,4 +316,44 @@ export const findDistinctLoggersForOwner = async (
   const total = aggregated?.totalCount[0]?.count ?? 0;
 
   return { loggers, total };
+};
+
+export const aggregateWorkspaceSeveritySummary = async (
+  ownerId: string,
+): Promise<WorkspaceSeverityAggregation> => {
+  const [row] = await LogFileModel.aggregate<WorkspaceSeverityAggregationRow>([
+    { $match: { ownerId: new Types.ObjectId(ownerId) } },
+    {
+      $group: {
+        _id: null,
+        error: { $sum: '$severityCounts.error' },
+        warn: { $sum: '$severityCounts.warn' },
+        info: { $sum: '$severityCounts.info' },
+        debug: { $sum: '$severityCounts.debug' },
+        trace: { $sum: '$severityCounts.trace' },
+        fatal: { $sum: '$severityCounts.fatal' },
+        unknown: { $sum: '$severityCounts.unknown' },
+        totalParsedEntries: { $sum: '$parsedEntryCount' },
+        malformedLineCount: { $sum: '$malformedLineCount' },
+        earliestTimestamp: { $min: '$earliestTimestamp' },
+        latestTimestamp: { $max: '$latestTimestamp' },
+      },
+    },
+  ]).exec();
+
+  return {
+    severityCounts: {
+      error: row?.error ?? 0,
+      warn: row?.warn ?? 0,
+      info: row?.info ?? 0,
+      debug: row?.debug ?? 0,
+      trace: row?.trace ?? 0,
+      fatal: row?.fatal ?? 0,
+      unknown: row?.unknown ?? 0,
+    },
+    totalParsedEntries: row?.totalParsedEntries ?? 0,
+    malformedLineCount: row?.malformedLineCount ?? 0,
+    earliestTimestamp: row?.earliestTimestamp ?? null,
+    latestTimestamp: row?.latestTimestamp ?? null,
+  };
 };

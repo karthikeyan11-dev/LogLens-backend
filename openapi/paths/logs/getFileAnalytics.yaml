@@ -1,0 +1,53 @@
+get:
+  tags:
+    - Logs
+  summary: Get severity distribution and activity timeline analytics for a specific log file
+  operationId: getFileAnalytics
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: fileId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-fA-F]{24}$'
+    - name: granularity
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - hour
+          - day
+  responses:
+    '200':
+      description: File analytics summary
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/logs/LogAnalyticsResponse.yaml
+    '400':
+      description: Invalid fileId or query parameters
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '404':
+      description: Log file not found
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

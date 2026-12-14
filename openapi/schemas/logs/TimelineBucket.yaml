@@ -1,0 +1,28 @@
+type: object
+additionalProperties: false
+required:
+  - bucket
+  - total
+  - error
+  - warn
+  - info
+  - other
+properties:
+  bucket:
+    type: string
+    format: date-time
+  total:
+    type: integer
+    minimum: 0
+  error:
+    type: integer
+    minimum: 0
+  warn:
+    type: integer
+    minimum: 0
+  info:
+    type: integer
+    minimum: 0
+  other:
+    type: integer
+    minimum: 0

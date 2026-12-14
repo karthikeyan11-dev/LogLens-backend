@@ -11,6 +11,12 @@ export {
 } from '../controller/auth.controller';
 export { getHealth } from '../controller/health.controller';
 export {
+  exportLogFileCsv,
+  getFileAnalytics,
+  getWorkspaceAnalytics,
+  listFileErrorGroups,
+} from '../controller/logAnalytics.controller';
+export {
   listAllLogEntries,
   listLogEntryLoggers,
   listLogFileEntries,

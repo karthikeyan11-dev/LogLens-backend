@@ -689,6 +689,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /logs/analytics:
+    get:
+      tags:
+        - Logs
+      summary: Get severity distribution and activity timeline analytics across all files owned by the user
+      operationId: getWorkspaceAnalytics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: granularity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - hour
+              - day
+      responses:
+        '200':
+          description: Workspace analytics summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogAnalyticsResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /logs/{fileId}:
     get:
       tags:
@@ -891,6 +933,186 @@ paths:
                 $ref: '#/components/schemas/LogEntryListResponse'
         '400':
           description: Invalid path/query parameters or cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/{fileId}/error-groups:
+    get:
+      tags:
+        - Logs
+      summary: List grouped recurring errors and warnings for a specific log file
+      operationId: listFileErrorGroups
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - FATAL
+              - ERROR
+              - WARN
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - occurrenceCount
+              - lastSeenAt
+              - firstSeenAt
+            default: occurrenceCount
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: Paginated repeated error groups
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorGroupListResponse'
+        '400':
+          description: Invalid fileId or query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/{fileId}/analytics:
+    get:
+      tags:
+        - Logs
+      summary: Get severity distribution and activity timeline analytics for a specific log file
+      operationId: getFileAnalytics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+        - name: granularity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - hour
+              - day
+      responses:
+        '200':
+          description: File analytics summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogAnalyticsResponse'
+        '400':
+          description: Invalid fileId or query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/{fileId}/export:
+    get:
+      tags:
+        - Logs
+      summary: Export a structured CSV investigation report for an owned log file
+      operationId: exportLogFileCsv
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+      responses:
+        '200':
+          description: CSV investigation report
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: Invalid fileId parameter
           content:
             application/json:
               schema:
@@ -1334,3 +1556,129 @@ components:
           minimum: 0
         hasMore:
           type: boolean
+    ErrorGroup:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - logFileId
+        - fingerprint
+        - normalizedMessage
+        - sampleRawMessage
+        - severity
+        - occurrenceCount
+        - firstSeenAt
+        - lastSeenAt
+      properties:
+        id:
+          type: string
+        logFileId:
+          type: string
+        fingerprint:
+          type: string
+        normalizedMessage:
+          type: string
+        sampleRawMessage:
+          type: string
+        severity:
+          type: string
+          enum:
+            - FATAL
+            - ERROR
+            - WARN
+        occurrenceCount:
+          type: integer
+          minimum: 1
+        firstSeenAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastSeenAt:
+          type: string
+          format: date-time
+          nullable: true
+    ErrorGroupListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - page
+        - limit
+        - total
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorGroup'
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        hasMore:
+          type: boolean
+    TimelineBucket:
+      type: object
+      additionalProperties: false
+      required:
+        - bucket
+        - total
+        - error
+        - warn
+        - info
+        - other
+      properties:
+        bucket:
+          type: string
+          format: date-time
+        total:
+          type: integer
+          minimum: 0
+        error:
+          type: integer
+          minimum: 0
+        warn:
+          type: integer
+          minimum: 0
+        info:
+          type: integer
+          minimum: 0
+        other:
+          type: integer
+          minimum: 0
+    LogAnalyticsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - severityCounts
+        - totalParsedEntries
+        - malformedLineCount
+        - untimestampedCount
+        - granularity
+        - timeline
+      properties:
+        severityCounts:
+          $ref: '#/components/schemas/SeverityCounts'
+        totalParsedEntries:
+          type: integer
+          minimum: 0
+        malformedLineCount:
+          type: integer
+          minimum: 0
+        untimestampedCount:
+          type: integer
+          minimum: 0
+        granularity:
+          type: string
+          enum:
+            - hour
+            - day
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineBucket'

@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import { LogFileSortField, ProcessingStatus, SortDirection } from '../../src/constants/log';
 import { LogFileModel } from '../../src/model/logFile.model';
 import {
+  aggregateWorkspaceSeveritySummary,
   createLogFile,
   deleteLogFileForOwner,
   findDistinctLoggersForOwner,
@@ -291,5 +292,65 @@ describe('logFile.repo', () => {
         limit: 15,
       }),
     ).toBeNull();
+  });
+
+  it('aggregates workspace severity summary with and without files', async () => {
+    const ownerId = new Types.ObjectId().toString();
+    const earliest = new Date('2026-12-13T10:00:00.000Z');
+    const latest = new Date('2026-12-14T10:00:00.000Z');
+
+    jest.spyOn(LogFileModel, 'aggregate').mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValueOnce([
+        {
+          error: 3,
+          warn: 2,
+          info: 10,
+          debug: 1,
+          trace: 0,
+          fatal: 1,
+          unknown: 2,
+          totalParsedEntries: 17,
+          malformedLineCount: 2,
+          earliestTimestamp: earliest,
+          latestTimestamp: latest,
+        },
+      ]),
+    } as never);
+
+    expect(await aggregateWorkspaceSeveritySummary(ownerId)).toEqual({
+      severityCounts: {
+        error: 3,
+        warn: 2,
+        info: 10,
+        debug: 1,
+        trace: 0,
+        fatal: 1,
+        unknown: 2,
+      },
+      totalParsedEntries: 17,
+      malformedLineCount: 2,
+      earliestTimestamp: earliest,
+      latestTimestamp: latest,
+    });
+
+    jest.spyOn(LogFileModel, 'aggregate').mockReturnValueOnce({
+      exec: jest.fn().mockResolvedValueOnce([]),
+    } as never);
+
+    expect(await aggregateWorkspaceSeveritySummary(ownerId)).toEqual({
+      severityCounts: {
+        error: 0,
+        warn: 0,
+        info: 0,
+        debug: 0,
+        trace: 0,
+        fatal: 0,
+        unknown: 0,
+      },
+      totalParsedEntries: 0,
+      malformedLineCount: 0,
+      earliestTimestamp: null,
+      latestTimestamp: null,
+    });
   });
 });
