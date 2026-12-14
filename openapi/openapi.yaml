@@ -45,10 +45,18 @@ paths:
     $ref: ./paths/logs/listAllLogEntries.yaml
   /logs/loggers:
     $ref: ./paths/logs/listLogEntryLoggers.yaml
+  /logs/analytics:
+    $ref: ./paths/logs/getWorkspaceAnalytics.yaml
   /logs/{fileId}:
     $ref: ./paths/logs/logFileById.yaml
   /logs/{fileId}/entries:
     $ref: ./paths/logs/listLogFileEntries.yaml
+  /logs/{fileId}/error-groups:
+    $ref: ./paths/logs/listFileErrorGroups.yaml
+  /logs/{fileId}/analytics:
+    $ref: ./paths/logs/getFileAnalytics.yaml
+  /logs/{fileId}/export:
+    $ref: ./paths/logs/exportLogFileCsv.yaml
 
 components:
   securitySchemes:
@@ -96,3 +104,11 @@ components:
       $ref: ./schemas/logs/LogEntryListResponse.yaml
     LoggersResponse:
       $ref: ./schemas/logs/LoggersResponse.yaml
+    ErrorGroup:
+      $ref: ./schemas/logs/ErrorGroup.yaml
+    ErrorGroupListResponse:
+      $ref: ./schemas/logs/ErrorGroupListResponse.yaml
+    TimelineBucket:
+      $ref: ./schemas/logs/TimelineBucket.yaml
+    LogAnalyticsResponse:
+      $ref: ./schemas/logs/LogAnalyticsResponse.yaml

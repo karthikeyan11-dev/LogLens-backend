@@ -5,6 +5,7 @@ import {
   DEFAULT_LOG_FILES_LIMIT,
   LOG_BINARY_SAMPLE_BYTES,
   LogFileSortField,
+  LogSeverity,
   MAX_CURSOR_PAGE_LIMIT,
   ProcessingStatus,
   SortDirection,
@@ -12,6 +13,12 @@ import {
 import { LOG_UPLOAD_DIRECTORY } from '../constants/storage';
 import type { LogFileListResponseDto, LogFileSummaryDto } from '../dto/logs/log.dto';
 import { getLogProcessingQueue, type LogProcessingJobData } from '../queue/logProcessing.queue';
+import {
+  type CreateErrorGroupInput,
+  deleteErrorGroupsByFileId,
+  type ErrorGroupSeverity,
+  replaceErrorGroupsForFile,
+} from '../repo/errorGroup.repo';
 import { deleteLogEntriesByFileId, insertLogEntriesBatch } from '../repo/logEntry.repo';
 import {
   createLogFile,
@@ -28,7 +35,7 @@ import { toLogFileSummaryDto } from '../transformer/logFile.transformer';
 import { AppError } from '../utils/AppError';
 import { logger } from '../utils/logger';
 import { enqueueLogProcessedEmail } from './email.service';
-import { parseLogContent } from './logParser.service';
+import { type ParsedLogEntryInput, parseLogContent } from './logParser.service';
 
 export type UploadedLogFileInput = {
   readonly originalname: string;
@@ -136,6 +143,69 @@ export const uploadLogFileAsyncService = async ({
   }
 };
 
+const ERROR_GROUP_SEVERITIES = new Set<LogSeverity | null>([
+  LogSeverity.FATAL,
+  LogSeverity.ERROR,
+  LogSeverity.WARN,
+]);
+
+const isErrorGroupSeverity = (severity: LogSeverity | null): severity is ErrorGroupSeverity =>
+  ERROR_GROUP_SEVERITIES.has(severity);
+
+const buildErrorGroupsFromEntries = (
+  entries: readonly ParsedLogEntryInput[],
+): CreateErrorGroupInput[] => {
+  const grouped = new Map<
+    string,
+    {
+      fingerprint: string;
+      normalizedMessage: string;
+      sampleRawMessage: string;
+      severity: ErrorGroupSeverity;
+      occurrenceCount: number;
+      firstSeenAt: Date | null;
+      lastSeenAt: Date | null;
+    }
+  >();
+
+  for (const entry of entries) {
+    if (
+      entry.isMalformed ||
+      !entry.fingerprint ||
+      !entry.normalizedMessage ||
+      !isErrorGroupSeverity(entry.severity)
+    ) {
+      continue;
+    }
+
+    const existing = grouped.get(entry.fingerprint);
+    if (!existing) {
+      grouped.set(entry.fingerprint, {
+        fingerprint: entry.fingerprint,
+        normalizedMessage: entry.normalizedMessage,
+        sampleRawMessage: entry.message,
+        severity: entry.severity,
+        occurrenceCount: 1,
+        firstSeenAt: entry.timestamp,
+        lastSeenAt: entry.timestamp,
+      });
+      continue;
+    }
+
+    existing.occurrenceCount += 1;
+    if (entry.timestamp) {
+      if (!existing.firstSeenAt || entry.timestamp < existing.firstSeenAt) {
+        existing.firstSeenAt = entry.timestamp;
+      }
+      if (!existing.lastSeenAt || entry.timestamp > existing.lastSeenAt) {
+        existing.lastSeenAt = entry.timestamp;
+      }
+    }
+  }
+
+  return Array.from(grouped.values());
+};
+
 export const processQueuedLogFileService = async (
   { logFileId, ownerId, storagePath, originalFilename }: LogProcessingJobData,
   notifyOnFailure = true,
@@ -147,6 +217,11 @@ export const processQueuedLogFileService = async (
     const buffer = await storage.downloadObject(storagePath);
     const parsed = parseLogContent(buffer.toString('utf8'));
     await insertLogEntriesBatch(logFileId, ownerId, parsed.entries);
+    await replaceErrorGroupsForFile(
+      logFileId,
+      ownerId,
+      buildErrorGroupsFromEntries(parsed.entries),
+    );
 
     const completed = await markLogFileCompleted(logFileId, {
       processingStatus: parsed.processingStatus,
@@ -243,5 +318,8 @@ export const deleteLogFileService = async (ownerId: string, fileId: string): Pro
   if (!deleted) {
     throw AppError.notFound('Log file not found');
   }
-  await deleteLogEntriesByFileId(fileId, ownerId);
+  await Promise.all([
+    deleteLogEntriesByFileId(fileId, ownerId),
+    deleteErrorGroupsByFileId(fileId, ownerId),
+  ]);
 };

@@ -1,0 +1,30 @@
+type: object
+additionalProperties: false
+required:
+  - severityCounts
+  - totalParsedEntries
+  - malformedLineCount
+  - untimestampedCount
+  - granularity
+  - timeline
+properties:
+  severityCounts:
+    $ref: ./SeverityCounts.yaml
+  totalParsedEntries:
+    type: integer
+    minimum: 0
+  malformedLineCount:
+    type: integer
+    minimum: 0
+  untimestampedCount:
+    type: integer
+    minimum: 0
+  granularity:
+    type: string
+    enum:
+      - hour
+      - day
+  timeline:
+    type: array
+    items:
+      $ref: ./TimelineBucket.yaml
