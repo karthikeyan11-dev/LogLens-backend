@@ -1,6 +1,3 @@
-import { Worker } from 'bullmq';
-
-import * as redisConfig from '../../src/config/redis';
 import { EMAIL_QUEUE_NAME, LOG_PROCESSING_QUEUE_NAME } from '../../src/constants/queue';
 import * as emailService from '../../src/service/email.service';
 import * as logFileService from '../../src/service/logFile.service';
@@ -8,21 +5,29 @@ import { logger } from '../../src/utils/logger';
 import { startEmailWorker } from '../../src/worker/email.worker';
 import { startLogProcessingWorker } from '../../src/worker/logProcessing.worker';
 
-jest.mock('bullmq');
+const mockWorker = jest.fn();
+
+jest.mock('bullmq', () => ({
+  get Worker() {
+    return mockWorker;
+  },
+}));
+jest.mock('../../src/config/redis', () => ({
+  createBullConnection: () => ({}),
+}));
 jest.mock('../../src/service/email.service');
 jest.mock('../../src/service/logFile.service');
 
 describe('BullMQ workers', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(redisConfig, 'createBullConnection').mockReturnValue({} as never);
   });
 
   it('startEmailWorker processes email jobs and logs completed/failed events', async () => {
     let processorFn: ((job: unknown) => Promise<void>) | undefined;
     const handlers: Record<string, ((...args: unknown[]) => void) | undefined> = {};
 
-    (Worker as unknown as jest.Mock).mockImplementationOnce(
+    mockWorker.mockImplementationOnce(
       (_name: string, processor: (job: unknown) => Promise<void>) => {
         processorFn = processor;
         return {
@@ -38,7 +43,11 @@ describe('BullMQ workers', () => {
     jest.mocked(emailService.sendEmailDirect).mockResolvedValueOnce();
 
     startEmailWorker();
-    expect(Worker).toHaveBeenCalledWith(EMAIL_QUEUE_NAME, expect.any(Function), expect.any(Object));
+    expect(mockWorker).toHaveBeenCalledWith(
+      EMAIL_QUEUE_NAME,
+      expect.any(Function),
+      expect.any(Object),
+    );
 
     await processorFn?.({
       data: { to: 'a@b.com', toName: 'A', subject: 'Hi', html: '<p>Hi</p>' },
@@ -58,7 +67,7 @@ describe('BullMQ workers', () => {
     let processorFn: ((job: unknown) => Promise<void>) | undefined;
     const handlers: Record<string, ((...args: unknown[]) => void) | undefined> = {};
 
-    (Worker as unknown as jest.Mock).mockImplementationOnce(
+    mockWorker.mockImplementationOnce(
       (_name: string, processor: (job: unknown) => Promise<void>) => {
         processorFn = processor;
         return {
@@ -74,7 +83,7 @@ describe('BullMQ workers', () => {
     jest.mocked(logFileService.processQueuedLogFileService).mockResolvedValueOnce();
 
     startLogProcessingWorker();
-    expect(Worker).toHaveBeenCalledWith(
+    expect(mockWorker).toHaveBeenCalledWith(
       LOG_PROCESSING_QUEUE_NAME,
       expect.any(Function),
       expect.any(Object),

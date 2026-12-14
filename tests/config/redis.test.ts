@@ -1,5 +1,3 @@
-import Redis from 'ioredis';
-
 import {
   connectRedis,
   createBullConnection,
@@ -11,10 +9,26 @@ import {
 import { REDIS_RETRY_BASE_DELAY_MS, REDIS_RETRY_MAX_DELAY_MS } from '../../src/constants/redis';
 import { logger } from '../../src/utils/logger';
 
-jest.mock('ioredis');
+type MockRedisInstance = {
+  status: string;
+  on: jest.Mock;
+  connect: jest.Mock;
+  quit: jest.Mock;
+  disconnect: jest.Mock;
+  emitEvent: (event: string, ...args: unknown[]) => void;
+};
+
+const mockRedisCtor = jest.fn();
+
+jest.mock('ioredis', () => ({
+  __esModule: true,
+  get default() {
+    return mockRedisCtor;
+  },
+}));
 
 describe('redis config', () => {
-  const createMockRedisInstance = (status = 'wait'): Record<string, jest.Mock | string> => {
+  const createMockRedisInstance = (status = 'wait'): MockRedisInstance => {
     const handlers: Record<string, ((...args: unknown[]) => void) | undefined> = {};
     const on = jest.fn((event: string, fn: (...args: unknown[]) => void) => {
       handlers[event] = fn;
@@ -25,9 +39,9 @@ describe('redis config', () => {
       connect: jest.fn().mockResolvedValue(undefined),
       quit: jest.fn().mockResolvedValue('OK'),
       disconnect: jest.fn(),
-      emitEvent: ((event: string, ...args: unknown[]) => {
+      emitEvent: (event: string, ...args: unknown[]) => {
         handlers[event]?.(...args);
-      }) as unknown as jest.Mock,
+      },
     };
   };
 
@@ -41,15 +55,15 @@ describe('redis config', () => {
     expect(redisRetryStrategy(100)).toBe(REDIS_RETRY_MAX_DELAY_MS);
 
     const mockDefault = createMockRedisInstance();
-    jest.mocked(Redis).mockImplementationOnce(() => mockDefault as unknown as Redis);
+    mockRedisCtor.mockImplementationOnce(() => mockDefault);
     expect(createRedisConnection()).toBe(mockDefault);
 
     const mockInstance = createMockRedisInstance();
-    jest.mocked(Redis).mockImplementationOnce(() => mockInstance as unknown as Redis);
+    mockRedisCtor.mockImplementationOnce(() => mockInstance);
 
     const conn = createRedisConnection({ db: 2 });
     expect(conn).toBe(mockInstance);
-    expect(Redis).toHaveBeenCalledWith(
+    expect(mockRedisCtor).toHaveBeenCalledWith(
       process.env.REDIS_URL,
       expect.objectContaining({
         lazyConnect: true,
@@ -60,9 +74,9 @@ describe('redis config', () => {
     );
 
     const mockBull = createMockRedisInstance();
-    jest.mocked(Redis).mockImplementationOnce(() => mockBull as unknown as Redis);
+    mockRedisCtor.mockImplementationOnce(() => mockBull);
     expect(createBullConnection()).toBe(mockBull);
-    expect(Redis).toHaveBeenLastCalledWith(
+    expect(mockRedisCtor).toHaveBeenLastCalledWith(
       process.env.REDIS_URL,
       expect.objectContaining({
         maxRetriesPerRequest: null,
@@ -73,7 +87,7 @@ describe('redis config', () => {
 
   it('connects singleton client, registers listeners once, and handles lifecycle events', async () => {
     const mockInstance = createMockRedisInstance('wait');
-    jest.mocked(Redis).mockImplementationOnce(() => mockInstance as unknown as Redis);
+    mockRedisCtor.mockImplementationOnce(() => mockInstance);
 
     const infoSpy = jest.spyOn(logger, 'info').mockImplementation(() => undefined);
     const warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
@@ -89,18 +103,17 @@ describe('redis config', () => {
     await connectRedis();
     expect(mockInstance.connect).toHaveBeenCalledTimes(1);
 
-    const emit = mockInstance.emitEvent as unknown as (event: string, ...args: unknown[]) => void;
-    emit('ready');
+    mockInstance.emitEvent('ready');
     expect(infoSpy).toHaveBeenCalled();
 
-    emit('reconnecting', 200);
+    mockInstance.emitEvent('reconnecting', 200);
     expect(warnSpy).toHaveBeenCalledWith({ delayMs: 200 }, 'Redis reconnecting');
 
-    emit('end');
+    mockInstance.emitEvent('end');
     expect(warnSpy).toHaveBeenCalledWith('Redis connection closed');
 
     const err = new Error('redis down');
-    emit('error', err);
+    mockInstance.emitEvent('error', err);
     expect(errorSpy).toHaveBeenCalledWith({ err }, 'Redis connection error');
   });
 
@@ -108,15 +121,15 @@ describe('redis config', () => {
     await disconnectRedis();
 
     const mockInstance = createMockRedisInstance('ready');
-    jest.mocked(Redis).mockImplementationOnce(() => mockInstance as unknown as Redis);
+    mockRedisCtor.mockImplementationOnce(() => mockInstance);
     getRedisClient();
 
     await disconnectRedis();
     expect(mockInstance.quit).toHaveBeenCalledTimes(1);
 
     const failingInstance = createMockRedisInstance('ready');
-    (failingInstance.quit as jest.Mock).mockRejectedValueOnce(new Error('quit failed'));
-    jest.mocked(Redis).mockImplementationOnce(() => failingInstance as unknown as Redis);
+    failingInstance.quit.mockRejectedValueOnce(new Error('quit failed'));
+    mockRedisCtor.mockImplementationOnce(() => failingInstance);
     const warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
 
     getRedisClient();

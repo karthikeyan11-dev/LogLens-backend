@@ -3,7 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { env } from '../../src/config/env';
-import * as redisConfig from '../../src/config/redis';
 import {
   createStorageProvider,
   getStorageProvider,
@@ -11,6 +10,17 @@ import {
 } from '../../src/storage';
 import { LocalStorageProvider } from '../../src/storage/providers/LocalStorageProvider';
 import { RedisStorageProvider } from '../../src/storage/providers/RedisStorageProvider';
+
+const mockRedisClient = {
+  set: jest.fn(),
+  get: jest.fn(),
+  exists: jest.fn(),
+  del: jest.fn(),
+};
+
+jest.mock('../../src/config/redis', () => ({
+  getRedisClient: () => mockRedisClient,
+}));
 
 describe('storage factory and providers', () => {
   afterEach(() => {
@@ -30,21 +40,16 @@ describe('storage factory and providers', () => {
   });
 
   it('RedisStorageProvider uploads, checks, downloads, and deletes objects', async () => {
-    const mockClient = {
-      set: jest.fn().mockResolvedValue('OK'),
-      get: jest.fn(),
-      exists: jest.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(0),
-      del: jest.fn().mockResolvedValue(1),
-    };
-    jest.spyOn(redisConfig, 'getRedisClient').mockReturnValue(mockClient as never);
-
+    mockRedisClient.set.mockResolvedValue('OK');
+    mockRedisClient.exists.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    mockRedisClient.del.mockResolvedValue(1);
     const provider = new RedisStorageProvider(3600);
     const storagePath = provider.buildPath('../logs/app.log', '/logs/');
     expect(storagePath).toBe('logs/app.log');
 
     const body = Buffer.from('2026-12-13T10:00:00Z INFO ok');
     await provider.uploadObject(storagePath, body, 'text/plain');
-    expect(mockClient.set).toHaveBeenCalledWith(
+    expect(mockRedisClient.set).toHaveBeenCalledWith(
       'storage:logs/app.log',
       JSON.stringify({
         contentType: 'text/plain',
@@ -55,7 +60,7 @@ describe('storage factory and providers', () => {
       3600,
     );
 
-    mockClient.get.mockResolvedValueOnce(
+    mockRedisClient.get.mockResolvedValueOnce(
       JSON.stringify({
         contentType: 'text/plain',
         size: body.length,
@@ -65,7 +70,7 @@ describe('storage factory and providers', () => {
     const downloaded = await provider.downloadObject(storagePath);
     expect(downloaded.toString('utf8')).toBe('2026-12-13T10:00:00Z INFO ok');
 
-    mockClient.get.mockResolvedValueOnce(null);
+    mockRedisClient.get.mockResolvedValueOnce(null);
     await expect(provider.downloadObject(storagePath)).rejects.toThrow(
       'Stored log object not found or expired',
     );
@@ -74,7 +79,7 @@ describe('storage factory and providers', () => {
     expect(await provider.objectExists(storagePath)).toBe(false);
 
     await provider.deleteObject(storagePath);
-    expect(mockClient.del).toHaveBeenCalledWith('storage:logs/app.log');
+    expect(mockRedisClient.del).toHaveBeenCalledWith('storage:logs/app.log');
   });
 
   it('LocalStorageProvider stores, reads, checks, deletes, and blocks traversal', async () => {

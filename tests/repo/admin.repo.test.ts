@@ -2,25 +2,36 @@ import { Types } from 'mongoose';
 
 import { ProcessingStatus } from '../../src/constants/log';
 import { UserRole } from '../../src/constants/roles';
-import { ErrorGroupModel, LogFileModel, UserModel } from '../../src/model';
 import {
   findAdminUsers,
   getPlatformMetrics,
   updateUserActiveStatus,
 } from '../../src/repo/admin.repo';
 
+const mockUserModel = {
+  find: jest.fn(),
+  countDocuments: jest.fn(),
+  findByIdAndUpdate: jest.fn(),
+  aggregate: jest.fn(),
+};
+
+const mockLogFileModel = {
+  aggregate: jest.fn(),
+};
+
+const mockErrorGroupModel = {
+  countDocuments: jest.fn(),
+};
+
 jest.mock('../../src/model', () => ({
-  UserModel: {
-    find: jest.fn(),
-    countDocuments: jest.fn(),
-    findByIdAndUpdate: jest.fn(),
-    aggregate: jest.fn(),
+  get UserModel() {
+    return mockUserModel;
   },
-  LogFileModel: {
-    aggregate: jest.fn(),
+  get LogFileModel() {
+    return mockLogFileModel;
   },
-  ErrorGroupModel: {
-    countDocuments: jest.fn(),
+  get ErrorGroupModel() {
+    return mockErrorGroupModel;
   },
 }));
 
@@ -39,10 +50,10 @@ describe('admin repo', () => {
     const skip = jest.fn().mockReturnValue({ limit });
     const sort = jest.fn().mockReturnValue({ skip });
     const select = jest.fn().mockReturnValue({ sort });
-    jest.mocked(UserModel.find).mockReturnValueOnce({ select } as never);
-    jest.mocked(UserModel.countDocuments).mockReturnValueOnce({
+    mockUserModel.find.mockReturnValueOnce({ select });
+    mockUserModel.countDocuments.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce(1),
-    } as never);
+    });
 
     const res = await findAdminUsers({
       page: 2,
@@ -54,7 +65,7 @@ describe('admin repo', () => {
       sortOrder: 'asc',
     });
 
-    expect(UserModel.find).toHaveBeenCalledWith({
+    expect(mockUserModel.find).toHaveBeenCalledWith({
       $or: [
         { email: { $regex: 'dev\\+1', $options: 'i' } },
         { name: { $regex: 'dev\\+1', $options: 'i' } },
@@ -76,10 +87,10 @@ describe('admin repo', () => {
     const skip = jest.fn().mockReturnValue({ limit });
     const sort = jest.fn().mockReturnValue({ skip });
     const select = jest.fn().mockReturnValue({ sort });
-    jest.mocked(UserModel.find).mockReturnValueOnce({ select } as never);
-    jest.mocked(UserModel.countDocuments).mockReturnValueOnce({
+    mockUserModel.find.mockReturnValueOnce({ select });
+    mockUserModel.countDocuments.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce(0),
-    } as never);
+    });
 
     const res = await findAdminUsers({
       page: 1,
@@ -89,7 +100,7 @@ describe('admin repo', () => {
       sortOrder: 'desc',
     });
 
-    expect(UserModel.find).toHaveBeenCalledWith({});
+    expect(mockUserModel.find).toHaveBeenCalledWith({});
     expect(sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
     expect(res.total).toBe(0);
   });
@@ -97,7 +108,7 @@ describe('admin repo', () => {
   it('updateUserActiveStatus sets deactivatedAt/deactivatedBy when deactivating and clears when activating', async () => {
     const execUpdate = jest.fn().mockResolvedValueOnce({ _id: userId, isActive: false });
     const select = jest.fn().mockReturnValue({ lean: () => ({ exec: execUpdate }) });
-    jest.mocked(UserModel.findByIdAndUpdate).mockReturnValueOnce({ select } as never);
+    mockUserModel.findByIdAndUpdate.mockReturnValueOnce({ select });
 
     const deactivated = await updateUserActiveStatus(
       userId.toString(),
@@ -106,7 +117,7 @@ describe('admin repo', () => {
       now,
     );
     expect(deactivated?.isActive).toBe(false);
-    expect(UserModel.findByIdAndUpdate).toHaveBeenCalledWith(
+    expect(mockUserModel.findByIdAndUpdate).toHaveBeenCalledWith(
       userId.toString(),
       {
         $set: {
@@ -120,13 +131,11 @@ describe('admin repo', () => {
 
     const execActivate = jest.fn().mockResolvedValueOnce({ _id: userId, isActive: true });
     const selectActivate = jest.fn().mockReturnValue({ lean: () => ({ exec: execActivate }) });
-    jest
-      .mocked(UserModel.findByIdAndUpdate)
-      .mockReturnValueOnce({ select: selectActivate } as never);
+    mockUserModel.findByIdAndUpdate.mockReturnValueOnce({ select: selectActivate });
 
     const activated = await updateUserActiveStatus(userId.toString(), true, adminId.toString());
     expect(activated?.isActive).toBe(true);
-    expect(UserModel.findByIdAndUpdate).toHaveBeenLastCalledWith(
+    expect(mockUserModel.findByIdAndUpdate).toHaveBeenLastCalledWith(
       userId.toString(),
       {
         $set: {
@@ -140,13 +149,13 @@ describe('admin repo', () => {
   });
 
   it('getPlatformMetrics aggregates user, file, and error-group counts', async () => {
-    jest.mocked(UserModel.aggregate).mockReturnValueOnce({
+    mockUserModel.aggregate.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce([
         { _id: true, count: 4, superAdmins: 1 },
         { _id: false, count: 2, superAdmins: 0 },
       ]),
-    } as never);
-    jest.mocked(LogFileModel.aggregate).mockReturnValueOnce({
+    });
+    mockLogFileModel.aggregate.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce([
         {
           _id: ProcessingStatus.COMPLETED,
@@ -163,10 +172,10 @@ describe('admin repo', () => {
           totalMalformedLines: 0,
         },
       ]),
-    } as never);
-    jest.mocked(ErrorGroupModel.countDocuments).mockReturnValueOnce({
+    });
+    mockErrorGroupModel.countDocuments.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce(9),
-    } as never);
+    });
 
     const metrics = await getPlatformMetrics();
     expect(metrics).toEqual({

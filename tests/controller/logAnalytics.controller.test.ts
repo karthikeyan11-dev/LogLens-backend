@@ -1,3 +1,5 @@
+import express from 'express';
+
 import { TimelineGranularity } from '../../src/constants/log';
 import {
   exportLogFileCsv,
@@ -15,7 +17,10 @@ describe('logAnalytics.controller', () => {
   it('handles getWorkspaceAnalytics auth, query forwarding, and errors', async () => {
     const json = jest.fn();
     const status = jest.fn().mockReturnValue({ json });
-    const res = { status } as unknown as TypedResponse<'getWorkspaceAnalytics'>;
+    const res = Object.assign(
+      Object.create(express.response) as TypedResponse<'getWorkspaceAnalytics'>,
+      { status },
+    );
     const next = jest.fn();
 
     await getWorkspaceAnalytics({ query: {} } as TypedRequest['getWorkspaceAnalytics'], res, next);
@@ -35,7 +40,7 @@ describe('logAnalytics.controller', () => {
       {
         authUser: { id: 'u1' },
         query: { granularity: TimelineGranularity.HOUR },
-      } as unknown as TypedRequest['getWorkspaceAnalytics'],
+      } as TypedRequest['getWorkspaceAnalytics'],
       res,
       next,
     );
@@ -46,7 +51,10 @@ describe('logAnalytics.controller', () => {
   it('handles getFileAnalytics auth, query forwarding, and errors', async () => {
     const json = jest.fn();
     const status = jest.fn().mockReturnValue({ json });
-    const res = { status } as unknown as TypedResponse<'getFileAnalytics'>;
+    const res = Object.assign(
+      Object.create(express.response) as TypedResponse<'getFileAnalytics'>,
+      { status },
+    );
     const next = jest.fn();
 
     await getFileAnalytics(
@@ -71,7 +79,7 @@ describe('logAnalytics.controller', () => {
         authUser: { id: 'u1' },
         params: { fileId: 'f1' },
         query: { granularity: TimelineGranularity.DAY },
-      } as unknown as TypedRequest['getFileAnalytics'],
+      } as TypedRequest['getFileAnalytics'],
       res,
       next,
     );
@@ -82,7 +90,10 @@ describe('logAnalytics.controller', () => {
   it('handles listFileErrorGroups auth, query forwarding, and errors', async () => {
     const json = jest.fn();
     const status = jest.fn().mockReturnValue({ json });
-    const res = { status } as unknown as TypedResponse<'listFileErrorGroups'>;
+    const res = Object.assign(
+      Object.create(express.response) as TypedResponse<'listFileErrorGroups'>,
+      { status },
+    );
     const next = jest.fn();
 
     await listFileErrorGroups(
@@ -100,7 +111,7 @@ describe('logAnalytics.controller', () => {
         authUser: { id: 'u1' },
         params: { fileId: 'f1' },
         query: { page: 1, limit: 10 },
-      } as unknown as TypedRequest['listFileErrorGroups'],
+      } as TypedRequest['listFileErrorGroups'],
       res,
       next,
     );
@@ -112,7 +123,10 @@ describe('logAnalytics.controller', () => {
     const send = jest.fn();
     const status = jest.fn().mockReturnValue({ send });
     const setHeader = jest.fn();
-    const res = { status, setHeader } as unknown as TypedResponse<'exportLogFileCsv'>;
+    const res = Object.assign(
+      Object.create(express.response) as TypedResponse<'exportLogFileCsv'>,
+      { status, setHeader },
+    );
     const next = jest.fn();
 
     await exportLogFileCsv(
@@ -131,7 +145,7 @@ describe('logAnalytics.controller', () => {
       {
         authUser: { id: 'u1' },
         params: { fileId: 'f1' },
-      } as unknown as TypedRequest['exportLogFileCsv'],
+      } as TypedRequest['exportLogFileCsv'],
       res,
       next,
     );

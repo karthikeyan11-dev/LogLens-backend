@@ -6,7 +6,6 @@ import {
   SortDirection,
   TimelineGranularity,
 } from '../../src/constants/log';
-import { LogEntryModel } from '../../src/model/logEntry.model';
 import {
   aggregateTimelineBuckets,
   deleteLogEntriesByFileId,
@@ -17,6 +16,20 @@ import {
 } from '../../src/repo/logEntry.repo';
 import type { ParsedLogEntryInput } from '../../src/service/logParser.service';
 import { encodeCursor } from '../../src/utils/pagination';
+
+const mockLogEntryModel = {
+  insertMany: jest.fn(),
+  find: jest.fn(),
+  deleteMany: jest.fn(),
+  aggregate: jest.fn(),
+  countDocuments: jest.fn(),
+};
+
+jest.mock('../../src/model/logEntry.model', () => ({
+  get LogEntryModel() {
+    return mockLogEntryModel;
+  },
+}));
 
 describe('logEntry.repo', () => {
   const sampleEntry: ParsedLogEntryInput = {
@@ -35,15 +48,19 @@ describe('logEntry.repo', () => {
     parseErrorReason: null,
   };
 
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('skips insertMany for empty arrays and batches non-empty entries', async () => {
-    const insertSpy = jest.spyOn(LogEntryModel, 'insertMany').mockResolvedValue([] as never);
+    mockLogEntryModel.insertMany.mockResolvedValue([]);
 
     await insertLogEntriesBatch('file-1', 'owner-1', []);
-    expect(insertSpy).not.toHaveBeenCalled();
+    expect(mockLogEntryModel.insertMany).not.toHaveBeenCalled();
 
     await insertLogEntriesBatch('file-1', 'owner-1', [sampleEntry, sampleEntry, sampleEntry], 2);
-    expect(insertSpy).toHaveBeenCalledTimes(2);
-    expect(insertSpy).toHaveBeenNthCalledWith(
+    expect(mockLogEntryModel.insertMany).toHaveBeenCalledTimes(2);
+    expect(mockLogEntryModel.insertMany).toHaveBeenNthCalledWith(
       1,
       expect.arrayContaining([
         expect.objectContaining({ logFileId: 'file-1', ownerId: 'owner-1' }),
@@ -82,13 +99,13 @@ describe('logEntry.repo', () => {
       timestamp: null,
     };
 
-    jest.spyOn(LogEntryModel, 'find').mockReturnValueOnce({
+    mockLogEntryModel.find.mockReturnValueOnce({
       sort: jest.fn().mockReturnValue({
         limit: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce([row1, row2]) }),
         }),
       }),
-    } as never);
+    });
 
     const page1 = await findLogEntriesPaginated({
       ownerId: ownerId.toString(),
@@ -108,13 +125,13 @@ describe('logEntry.repo', () => {
     expect(page1.pageInfo.hasNextPage).toBe(true);
     expect(page1.pageInfo.nextCursor).toBeTruthy();
 
-    jest.spyOn(LogEntryModel, 'find').mockReturnValueOnce({
+    mockLogEntryModel.find.mockReturnValueOnce({
       sort: jest.fn().mockReturnValue({
         limit: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce([row2, row1]) }),
         }),
       }),
-    } as never);
+    });
 
     const cursor = encodeCursor({
       sortBy: LogEntrySortField.LINE_NUMBER,
@@ -133,13 +150,13 @@ describe('logEntry.repo', () => {
     expect(page2.pageInfo.hasNextPage).toBe(true);
     expect(page2.pageInfo.nextCursor).toBeTruthy();
 
-    jest.spyOn(LogEntryModel, 'find').mockReturnValueOnce({
+    mockLogEntryModel.find.mockReturnValueOnce({
       sort: jest.fn().mockReturnValue({
         limit: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce([row2]) }),
         }),
       }),
-    } as never);
+    });
     const page3 = await findLogEntriesPaginated({
       ownerId: ownerId.toString(),
       limit: 5,
@@ -150,7 +167,7 @@ describe('logEntry.repo', () => {
     expect(page3.pageInfo.nextCursor).toBeNull();
 
     const execDelete = jest.fn().mockResolvedValueOnce({ deletedCount: 2 });
-    jest.spyOn(LogEntryModel, 'deleteMany').mockReturnValueOnce({ exec: execDelete } as never);
+    mockLogEntryModel.deleteMany.mockReturnValueOnce({ exec: execDelete });
     await deleteLogEntriesByFileId(logFileId.toString(), ownerId.toString());
     expect(execDelete).toHaveBeenCalled();
   });
@@ -160,38 +177,38 @@ describe('logEntry.repo', () => {
     const fileId = new Types.ObjectId().toString();
     const bucketDate = new Date('2026-12-14T10:00:00.000Z');
 
-    jest.spyOn(LogEntryModel, 'aggregate').mockReturnValueOnce({
+    mockLogEntryModel.aggregate.mockReturnValueOnce({
       exec: jest
         .fn()
         .mockResolvedValueOnce([
           { _id: bucketDate, total: 5, error: 2, warn: 1, info: 2, other: 0 },
         ]),
-    } as never);
-    jest.spyOn(LogEntryModel, 'countDocuments').mockReturnValueOnce({
+    });
+    mockLogEntryModel.countDocuments.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce(1),
-    } as never);
+    });
 
     expect(await aggregateTimelineBuckets(ownerId, TimelineGranularity.HOUR, fileId)).toEqual({
       buckets: [{ _id: bucketDate, total: 5, error: 2, warn: 1, info: 2, other: 0 }],
       untimestampedCount: 1,
     });
 
-    jest.spyOn(LogEntryModel, 'aggregate').mockReturnValueOnce({
+    mockLogEntryModel.aggregate.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce([]),
-    } as never);
-    jest.spyOn(LogEntryModel, 'countDocuments').mockReturnValueOnce({
+    });
+    mockLogEntryModel.countDocuments.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce(0),
-    } as never);
+    });
     expect(await aggregateTimelineBuckets(ownerId, TimelineGranularity.DAY)).toEqual({
       buckets: [],
       untimestampedCount: 0,
     });
 
-    jest.spyOn(LogEntryModel, 'find').mockReturnValueOnce({
+    mockLogEntryModel.find.mockReturnValueOnce({
       sort: jest.fn().mockReturnValue({
         lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce([]) }),
       }),
-    } as never);
+    });
     expect(await findMalformedEntriesByFile(fileId, ownerId)).toEqual([]);
   });
 });

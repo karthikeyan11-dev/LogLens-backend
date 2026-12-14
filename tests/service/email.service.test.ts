@@ -1,6 +1,5 @@
 import { ProcessingStatus } from '../../src/constants/log';
 import * as emailFactory from '../../src/email/email.factory';
-import * as emailQueueModule from '../../src/queue/email.queue';
 import {
   enqueueLogProcessedEmail,
   enqueueWelcomeEmail,
@@ -9,6 +8,12 @@ import {
 } from '../../src/service/email.service';
 import { AppError } from '../../src/utils/AppError';
 import { logger } from '../../src/utils/logger';
+
+const add = jest.fn().mockResolvedValue(undefined);
+
+jest.mock('../../src/queue/email.queue', () => ({
+  getEmailQueue: () => ({ add }),
+}));
 
 describe('email service', () => {
   it('sends direct and password reset OTP emails, wrapping OTP errors in AppError(502)', async () => {
@@ -49,8 +54,6 @@ describe('email service', () => {
   });
 
   it('enqueues welcome and log-processed emails and logs enqueue failures safely', async () => {
-    const add = jest.fn().mockResolvedValue(undefined);
-    jest.spyOn(emailQueueModule, 'getEmailQueue').mockReturnValue({ add } as never);
     const errorSpy = jest.spyOn(logger, 'error').mockImplementation(() => undefined);
 
     await enqueueWelcomeEmail({ to: 'new@loglens.dev', toName: 'New User' });

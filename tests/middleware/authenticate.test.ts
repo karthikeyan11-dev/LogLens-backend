@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import express, { type Request } from 'express';
 import { Types } from 'mongoose';
 
 import { UserRole } from '../../src/constants/roles';
@@ -9,15 +9,18 @@ import { AppError } from '../../src/utils/AppError';
 
 jest.mock('../../src/repo/user.repo');
 
+const makeReq = (headers: Request['headers']): Request =>
+  Object.assign(Object.create(express.request) as Request, { headers });
+
 describe('authenticate middleware', () => {
   it('rejects missing or non-Bearer authorization header', async () => {
-    const req = { headers: {} } as unknown as Request;
+    const req = makeReq({});
     await expect(authenticate(req)).rejects.toThrow(AppError);
 
-    const req2 = { headers: { authorization: 'Basic abc' } } as unknown as Request;
+    const req2 = makeReq({ authorization: 'Basic abc' });
     await expect(authenticate(req2)).rejects.toThrow('Missing or invalid Authorization header');
 
-    const req3 = { headers: { authorization: 'Bearer   ' } } as unknown as Request;
+    const req3 = makeReq({ authorization: 'Bearer   ' });
     await expect(authenticate(req3)).rejects.toThrow('Missing authentication token');
   });
 
@@ -29,7 +32,7 @@ describe('authenticate middleware', () => {
     });
     jest.mocked(userRepo.findUserById).mockResolvedValueOnce(null);
 
-    const req = { headers: { authorization: 'Bearer valid-token' } } as unknown as Request;
+    const req = makeReq({ authorization: 'Bearer valid-token' });
     await expect(authenticate(req)).rejects.toThrow('Authenticated user no longer exists');
 
     jest.mocked(userRepo.findUserById).mockResolvedValueOnce({
@@ -65,7 +68,7 @@ describe('authenticate middleware', () => {
       updatedAt: new Date(),
     });
 
-    const req = { headers: { authorization: 'Bearer valid-token' } } as unknown as Request;
+    const req = makeReq({ authorization: 'Bearer valid-token' });
     await authenticate(req);
 
     expect(req.authUser).toEqual({

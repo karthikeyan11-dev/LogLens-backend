@@ -1,3 +1,5 @@
+import express from 'express';
+
 import { UserRole } from '../../src/constants/roles';
 import {
   checkEmail,
@@ -34,7 +36,8 @@ const createRes = <
 } => {
   const json = jest.fn();
   const status = jest.fn().mockReturnValue({ json });
-  return { res: { status } as unknown as TypedResponse<T>, status, json };
+  const res = Object.assign(Object.create(express.response) as TypedResponse<T>, { status });
+  return { res, status, json };
 };
 
 describe('auth controller', () => {
@@ -107,8 +110,8 @@ describe('auth controller', () => {
 
     await getMe(
       {
-        authUser: { id: 'u1', email: 'dev@loglens.dev', role: UserRole.USER, isActive: true },
-      } as unknown as TypedRequest['getMe'],
+        authUser: { id: 'u1', email: 'dev@loglens.dev', role: UserRole.USER },
+      } as TypedRequest['getMe'],
       res,
       next,
     );
