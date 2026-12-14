@@ -1,7 +1,6 @@
 import { Types } from 'mongoose';
 
 import { LogFileSortField, ProcessingStatus, SortDirection } from '../../src/constants/log';
-import { LogFileModel } from '../../src/model/logFile.model';
 import {
   aggregateWorkspaceSeveritySummary,
   createLogFile,
@@ -15,7 +14,26 @@ import {
 } from '../../src/repo/logFile.repo';
 import { encodeCursor } from '../../src/utils/pagination';
 
+const mockLogFileModel = {
+  create: jest.fn(),
+  findByIdAndUpdate: jest.fn(),
+  find: jest.fn(),
+  findOne: jest.fn(),
+  findOneAndDelete: jest.fn(),
+  aggregate: jest.fn(),
+};
+
+jest.mock('../../src/model/logFile.model', () => ({
+  get LogFileModel() {
+    return mockLogFileModel;
+  },
+}));
+
 describe('logFile.repo', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('creates, completes, and marks log files as failed', async () => {
     const fileId = new Types.ObjectId();
     const ownerId = new Types.ObjectId();
@@ -39,9 +57,9 @@ describe('logFile.repo', () => {
       updatedAt: new Date(),
     };
 
-    jest.spyOn(LogFileModel, 'create').mockResolvedValueOnce({
+    mockLogFileModel.create.mockResolvedValueOnce({
       toObject: () => record,
-    } as never);
+    });
 
     const created = await createLogFile({
       ownerId: ownerId.toString(),
@@ -53,9 +71,9 @@ describe('logFile.repo', () => {
 
     const execComplete = jest.fn().mockResolvedValueOnce(record);
     const leanComplete = jest.fn().mockReturnValue({ exec: execComplete });
-    jest.spyOn(LogFileModel, 'findByIdAndUpdate').mockReturnValueOnce({
+    mockLogFileModel.findByIdAndUpdate.mockReturnValueOnce({
       lean: leanComplete,
-    } as never);
+    });
 
     const completed = await markLogFileCompleted(fileId.toString(), {
       processingStatus: ProcessingStatus.COMPLETED,
@@ -71,9 +89,9 @@ describe('logFile.repo', () => {
     expect(completed?._id).toEqual(fileId);
 
     const execNull = jest.fn().mockResolvedValueOnce(null);
-    jest.spyOn(LogFileModel, 'findByIdAndUpdate').mockReturnValueOnce({
+    mockLogFileModel.findByIdAndUpdate.mockReturnValueOnce({
       lean: jest.fn().mockReturnValue({ exec: execNull }),
-    } as never);
+    });
     expect(
       await markLogFileCompleted(fileId.toString(), {
         processingStatus: ProcessingStatus.COMPLETED,
@@ -89,16 +107,16 @@ describe('logFile.repo', () => {
     ).toBeNull();
 
     const execFail = jest.fn().mockResolvedValueOnce(null);
-    jest.spyOn(LogFileModel, 'findByIdAndUpdate').mockReturnValueOnce({
+    mockLogFileModel.findByIdAndUpdate.mockReturnValueOnce({
       exec: execFail,
-    } as never);
+    });
     await markLogFileFailed(fileId.toString(), 'boom');
     expect(execFail).toHaveBeenCalled();
 
     const execProcessing = jest.fn().mockResolvedValueOnce(null);
-    jest.spyOn(LogFileModel, 'findByIdAndUpdate').mockReturnValueOnce({
+    mockLogFileModel.findByIdAndUpdate.mockReturnValueOnce({
       exec: execProcessing,
-    } as never);
+    });
     await markLogFileProcessing(fileId.toString());
     expect(execProcessing).toHaveBeenCalled();
   });
@@ -129,13 +147,13 @@ describe('logFile.repo', () => {
     const doc2 = { ...doc1, _id: id2, originalFilename: 'b.log' };
 
     const execFind = jest.fn().mockResolvedValueOnce([doc1, doc2]);
-    jest.spyOn(LogFileModel, 'find').mockReturnValueOnce({
+    mockLogFileModel.find.mockReturnValueOnce({
       sort: jest.fn().mockReturnValue({
         limit: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({ exec: execFind }),
         }),
       }),
-    } as never);
+    });
 
     const page1 = await findLogFilesPaginated({
       ownerId: ownerId.toString(),
@@ -152,13 +170,13 @@ describe('logFile.repo', () => {
     expect(page1.pageInfo.nextCursor).toBeTruthy();
 
     const execFind2 = jest.fn().mockResolvedValueOnce([doc2, doc1]);
-    jest.spyOn(LogFileModel, 'find').mockReturnValueOnce({
+    mockLogFileModel.find.mockReturnValueOnce({
       sort: jest.fn().mockReturnValue({
         limit: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({ exec: execFind2 }),
         }),
       }),
-    } as never);
+    });
 
     const cursor = encodeCursor({
       sortBy: LogFileSortField.ORIGINAL_FILENAME,
@@ -177,13 +195,13 @@ describe('logFile.repo', () => {
     expect(page2.pageInfo.hasNextPage).toBe(true);
     expect(page2.pageInfo.nextCursor).toBeTruthy();
 
-    jest.spyOn(LogFileModel, 'find').mockReturnValueOnce({
+    mockLogFileModel.find.mockReturnValueOnce({
       sort: jest.fn().mockReturnValue({
         limit: jest.fn().mockReturnValue({
           lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce([doc2]) }),
         }),
       }),
-    } as never);
+    });
     const page3 = await findLogFilesPaginated({
       ownerId: ownerId.toString(),
       limit: 5,
@@ -193,24 +211,24 @@ describe('logFile.repo', () => {
     expect(page3.pageInfo.hasNextPage).toBe(false);
     expect(page3.pageInfo.nextCursor).toBeNull();
 
-    jest.spyOn(LogFileModel, 'findOne').mockReturnValueOnce({
+    mockLogFileModel.findOne.mockReturnValueOnce({
       lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce(doc1) }),
-    } as never);
+    });
     expect(await findLogFileByIdForOwner(id1.toString(), ownerId.toString())).toEqual(doc1);
 
-    jest.spyOn(LogFileModel, 'findOne').mockReturnValueOnce({
+    mockLogFileModel.findOne.mockReturnValueOnce({
       lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce(null) }),
-    } as never);
+    });
     expect(await findLogFileByIdForOwner(id1.toString(), ownerId.toString())).toBeNull();
 
-    jest.spyOn(LogFileModel, 'findOneAndDelete').mockReturnValueOnce({
+    mockLogFileModel.findOneAndDelete.mockReturnValueOnce({
       lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce(doc1) }),
-    } as never);
+    });
     expect(await deleteLogFileForOwner(id1.toString(), ownerId.toString())).toEqual(doc1);
 
-    jest.spyOn(LogFileModel, 'findOneAndDelete').mockReturnValueOnce({
+    mockLogFileModel.findOneAndDelete.mockReturnValueOnce({
       lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce(null) }),
-    } as never);
+    });
     expect(await deleteLogFileForOwner(id1.toString(), ownerId.toString())).toBeNull();
   });
 
@@ -218,14 +236,14 @@ describe('logFile.repo', () => {
     const ownerId = new Types.ObjectId();
     const fileId = new Types.ObjectId();
 
-    jest.spyOn(LogFileModel, 'aggregate').mockReturnValueOnce({
+    mockLogFileModel.aggregate.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce([
         {
           items: [{ _id: 'auth' }, { _id: 'cache' }],
           totalCount: [{ count: 3 }],
         },
       ]),
-    } as never);
+    });
 
     expect(
       await findDistinctLoggersForOwner({
@@ -238,19 +256,19 @@ describe('logFile.repo', () => {
       total: 3,
     });
 
-    jest.spyOn(LogFileModel, 'findOne').mockReturnValueOnce({
+    mockLogFileModel.findOne.mockReturnValueOnce({
       lean: jest.fn().mockReturnValue({
         exec: jest.fn().mockResolvedValueOnce({ _id: fileId }),
       }),
-    } as never);
-    jest.spyOn(LogFileModel, 'aggregate').mockReturnValueOnce({
+    });
+    mockLogFileModel.aggregate.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce([
         {
           items: [{ _id: 'nginx' }],
           totalCount: [{ count: 1 }],
         },
       ]),
-    } as never);
+    });
 
     expect(
       await findDistinctLoggersForOwner({
@@ -265,9 +283,9 @@ describe('logFile.repo', () => {
       total: 1,
     });
 
-    jest.spyOn(LogFileModel, 'aggregate').mockReturnValueOnce({
+    mockLogFileModel.aggregate.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce([]),
-    } as never);
+    });
 
     expect(
       await findDistinctLoggersForOwner({
@@ -280,9 +298,9 @@ describe('logFile.repo', () => {
       total: 0,
     });
 
-    jest.spyOn(LogFileModel, 'findOne').mockReturnValueOnce({
+    mockLogFileModel.findOne.mockReturnValueOnce({
       lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce(null) }),
-    } as never);
+    });
 
     expect(
       await findDistinctLoggersForOwner({
@@ -299,7 +317,7 @@ describe('logFile.repo', () => {
     const earliest = new Date('2026-12-13T10:00:00.000Z');
     const latest = new Date('2026-12-14T10:00:00.000Z');
 
-    jest.spyOn(LogFileModel, 'aggregate').mockReturnValueOnce({
+    mockLogFileModel.aggregate.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce([
         {
           error: 3,
@@ -315,7 +333,7 @@ describe('logFile.repo', () => {
           latestTimestamp: latest,
         },
       ]),
-    } as never);
+    });
 
     expect(await aggregateWorkspaceSeveritySummary(ownerId)).toEqual({
       severityCounts: {
@@ -333,9 +351,9 @@ describe('logFile.repo', () => {
       latestTimestamp: latest,
     });
 
-    jest.spyOn(LogFileModel, 'aggregate').mockReturnValueOnce({
+    mockLogFileModel.aggregate.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce([]),
-    } as never);
+    });
 
     expect(await aggregateWorkspaceSeveritySummary(ownerId)).toEqual({
       severityCounts: {

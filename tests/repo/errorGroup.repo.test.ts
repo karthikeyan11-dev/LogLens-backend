@@ -1,7 +1,6 @@
 import { Types } from 'mongoose';
 
 import { ErrorGroupSortField, LogSeverity } from '../../src/constants/log';
-import { ErrorGroupModel } from '../../src/model/errorGroup.model';
 import {
   deleteErrorGroupsByFileId,
   findAllErrorGroupsByFile,
@@ -9,22 +8,35 @@ import {
   replaceErrorGroupsForFile,
 } from '../../src/repo/errorGroup.repo';
 
+const mockErrorGroupModel = {
+  deleteMany: jest.fn(),
+  insertMany: jest.fn(),
+  find: jest.fn(),
+  countDocuments: jest.fn(),
+};
+
+jest.mock('../../src/model/errorGroup.model', () => ({
+  get ErrorGroupModel() {
+    return mockErrorGroupModel;
+  },
+}));
+
 describe('errorGroup.repo', () => {
   const fileId = new Types.ObjectId().toString();
   const ownerId = new Types.ObjectId().toString();
 
   beforeEach(() => {
-    jest.restoreAllMocks();
+    jest.clearAllMocks();
   });
 
   it('replaces error groups idempotently and handles empty group lists', async () => {
     const deleteExec = jest.fn().mockResolvedValue(undefined);
-    jest.spyOn(ErrorGroupModel, 'deleteMany').mockReturnValue({ exec: deleteExec } as never);
-    const insertSpy = jest.spyOn(ErrorGroupModel, 'insertMany').mockResolvedValue([] as never);
+    mockErrorGroupModel.deleteMany.mockReturnValue({ exec: deleteExec });
+    mockErrorGroupModel.insertMany.mockResolvedValue([]);
 
     await replaceErrorGroupsForFile(fileId, ownerId, []);
     expect(deleteExec).toHaveBeenCalledTimes(1);
-    expect(insertSpy).not.toHaveBeenCalled();
+    expect(mockErrorGroupModel.insertMany).not.toHaveBeenCalled();
 
     const now = new Date('2026-12-14T10:00:00.000Z');
     await replaceErrorGroupsForFile(fileId, ownerId, [
@@ -38,7 +50,7 @@ describe('errorGroup.repo', () => {
         lastSeenAt: now,
       },
     ]);
-    expect(insertSpy).toHaveBeenCalledTimes(1);
+    expect(mockErrorGroupModel.insertMany).toHaveBeenCalledTimes(1);
 
     await deleteErrorGroupsByFileId(fileId, ownerId);
     expect(deleteExec).toHaveBeenCalledTimes(3);
@@ -60,7 +72,7 @@ describe('errorGroup.repo', () => {
       updatedAt: new Date(),
     };
 
-    jest.spyOn(ErrorGroupModel, 'find').mockReturnValue({
+    mockErrorGroupModel.find.mockReturnValue({
       sort: jest.fn().mockReturnValue({
         skip: jest.fn().mockReturnValue({
           limit: jest.fn().mockReturnValue({
@@ -68,10 +80,10 @@ describe('errorGroup.repo', () => {
           }),
         }),
       }),
-    } as never);
-    jest.spyOn(ErrorGroupModel, 'countDocuments').mockReturnValueOnce({
+    });
+    mockErrorGroupModel.countDocuments.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce(1),
-    } as never);
+    });
 
     const page = await findErrorGroupsByFilePaginated({
       logFileId: fileId,
@@ -83,9 +95,9 @@ describe('errorGroup.repo', () => {
     });
     expect(page).toEqual({ items: [sampleDoc], total: 1 });
 
-    jest.spyOn(ErrorGroupModel, 'countDocuments').mockReturnValueOnce({
+    mockErrorGroupModel.countDocuments.mockReturnValueOnce({
       exec: jest.fn().mockResolvedValueOnce(0),
-    } as never);
+    });
     await findErrorGroupsByFilePaginated({
       logFileId: fileId,
       ownerId,
@@ -94,11 +106,11 @@ describe('errorGroup.repo', () => {
       limit: 10,
     });
 
-    jest.spyOn(ErrorGroupModel, 'find').mockReturnValueOnce({
+    mockErrorGroupModel.find.mockReturnValueOnce({
       sort: jest.fn().mockReturnValue({
         lean: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValueOnce([sampleDoc]) }),
       }),
-    } as never);
+    });
     expect(await findAllErrorGroupsByFile(fileId, ownerId)).toEqual([sampleDoc]);
   });
 });

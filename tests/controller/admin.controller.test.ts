@@ -1,3 +1,5 @@
+import express from 'express';
+
 import { UserRole } from '../../src/constants/roles';
 import {
   getAdminMetrics,
@@ -18,7 +20,8 @@ const createRes = <T extends 'listAdminUsers' | 'updateAdminUserStatus' | 'getAd
 } => {
   const json = jest.fn();
   const status = jest.fn().mockReturnValue({ json });
-  return { res: { status } as unknown as TypedResponse<T>, status, json };
+  const res = Object.assign(Object.create(express.response) as TypedResponse<T>, { status });
+  return { res, status, json };
 };
 
 describe('admin controller & RBAC registry', () => {

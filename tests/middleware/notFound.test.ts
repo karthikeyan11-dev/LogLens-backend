@@ -1,12 +1,15 @@
-import type { NextFunction, Request, Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 
 import { notFound } from '../../src/middleware/notFound';
 import { AppError } from '../../src/utils/AppError';
 
 describe('notFound middleware', () => {
   it('forwards a 404 AppError to next', () => {
-    const req = { method: 'GET', originalUrl: '/api/missing' } as unknown as Request;
-    const res = {} as unknown as Response;
+    const req = Object.assign(Object.create(express.request) as Request, {
+      method: 'GET',
+      originalUrl: '/api/missing',
+    });
+    const res = Object.create(express.response) as Response;
     const next = jest.fn() as NextFunction;
 
     notFound(req, res, next);

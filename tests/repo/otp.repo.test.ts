@@ -1,7 +1,6 @@
 import { Types } from 'mongoose';
 
 import { OtpPurpose } from '../../src/constants/otp';
-import { OtpModel } from '../../src/model/otp.model';
 import {
   consumeResetTokenAtomically,
   createOtp,
@@ -11,13 +10,31 @@ import {
   storeVerifiedResetToken,
 } from '../../src/repo/otp.repo';
 
+const mockOtpModel = {
+  updateMany: jest.fn(),
+  create: jest.fn(),
+  findOne: jest.fn(),
+  updateOne: jest.fn(),
+  findOneAndUpdate: jest.fn(),
+};
+
+jest.mock('../../src/model/otp.model', () => ({
+  get OtpModel() {
+    return mockOtpModel;
+  },
+}));
+
 describe('otp repo', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   it('invalidateOtpsForEmail marks unused OTPs as used and clears reset token fields', async () => {
     const exec = jest.fn().mockResolvedValue({});
-    jest.spyOn(OtpModel, 'updateMany').mockReturnValue({ exec } as never);
+    mockOtpModel.updateMany.mockReturnValue({ exec });
 
     await invalidateOtpsForEmail('  DEV@LogLens.dev ', OtpPurpose.PASSWORD_RESET);
-    expect(OtpModel.updateMany).toHaveBeenCalledWith(
+    expect(mockOtpModel.updateMany).toHaveBeenCalledWith(
       { email: 'dev@loglens.dev', purpose: OtpPurpose.PASSWORD_RESET, usedAt: null },
       {
         $set: {
@@ -34,7 +51,7 @@ describe('otp repo', () => {
     const expiresAt = new Date(now.getTime() + 600_000);
     const id = new Types.ObjectId();
 
-    jest.spyOn(OtpModel, 'create').mockResolvedValue({
+    mockOtpModel.create.mockResolvedValue({
       _id: id,
       email: 'dev@loglens.dev',
       otpHash: 'hash',
@@ -46,7 +63,7 @@ describe('otp repo', () => {
       resetTokenExpiresAt: null,
       usedAt: null,
       createdAt: now,
-    } as never);
+    });
 
     const created = await createOtp({
       email: ' DEV@LogLens.dev ',
@@ -74,11 +91,11 @@ describe('otp repo', () => {
     const exec = jest.fn().mockResolvedValue(null);
     const lean = jest.fn().mockReturnValue({ exec });
     const sort = jest.fn().mockReturnValue({ lean });
-    jest.spyOn(OtpModel, 'findOne').mockReturnValue({ sort });
+    mockOtpModel.findOne.mockReturnValue({ sort });
 
     const found = await findLatestActiveOtp('DEV@LogLens.dev', OtpPurpose.PASSWORD_RESET);
     expect(found).toBeNull();
-    expect(OtpModel.findOne).toHaveBeenCalledWith({
+    expect(mockOtpModel.findOne).toHaveBeenCalledWith({
       email: 'dev@loglens.dev',
       purpose: OtpPurpose.PASSWORD_RESET,
       usedAt: null,
@@ -88,14 +105,17 @@ describe('otp repo', () => {
 
   it('incrementOtpAttempts and storeVerifiedResetToken update OTP state', async () => {
     const exec = jest.fn().mockResolvedValue({});
-    jest.spyOn(OtpModel, 'updateOne').mockReturnValue({ exec });
+    mockOtpModel.updateOne.mockReturnValue({ exec });
 
     await incrementOtpAttempts('otp-1');
-    expect(OtpModel.updateOne).toHaveBeenCalledWith({ _id: 'otp-1' }, { $inc: { attempts: 1 } });
+    expect(mockOtpModel.updateOne).toHaveBeenCalledWith(
+      { _id: 'otp-1' },
+      { $inc: { attempts: 1 } },
+    );
 
     const tokenExpiry = new Date(Date.now() + 600_000);
     await storeVerifiedResetToken('otp-1', 'token-hash', tokenExpiry);
-    expect(OtpModel.updateOne).toHaveBeenCalledWith(
+    expect(mockOtpModel.updateOne).toHaveBeenCalledWith(
       { _id: 'otp-1' },
       {
         $set: {
@@ -111,11 +131,11 @@ describe('otp repo', () => {
     const now = new Date();
     const exec = jest.fn().mockResolvedValueOnce(null);
     const lean = jest.fn().mockReturnValue({ exec });
-    jest.spyOn(OtpModel, 'findOneAndUpdate').mockReturnValue({ lean });
+    mockOtpModel.findOneAndUpdate.mockReturnValue({ lean });
 
     const res = await consumeResetTokenAtomically('token-hash', OtpPurpose.PASSWORD_RESET, now);
     expect(res).toBeNull();
-    expect(OtpModel.findOneAndUpdate).toHaveBeenCalledWith(
+    expect(mockOtpModel.findOneAndUpdate).toHaveBeenCalledWith(
       {
         resetTokenHash: 'token-hash',
         purpose: OtpPurpose.PASSWORD_RESET,
@@ -135,7 +155,7 @@ describe('otp repo', () => {
     );
 
     const execDefault = jest.fn().mockResolvedValueOnce(null);
-    jest.spyOn(OtpModel, 'findOneAndUpdate').mockReturnValue({
+    mockOtpModel.findOneAndUpdate.mockReturnValue({
       lean: jest.fn().mockReturnValue({ exec: execDefault }),
     });
     await consumeResetTokenAtomically('token-hash-2', OtpPurpose.PASSWORD_RESET);

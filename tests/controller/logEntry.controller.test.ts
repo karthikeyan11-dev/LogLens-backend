@@ -1,3 +1,5 @@
+import express from 'express';
+
 import {
   listAllLogEntries,
   listLogEntryLoggers,
@@ -13,7 +15,10 @@ describe('logEntry.controller', () => {
   it('handles listAllLogEntries auth, query forwarding, and errors', async () => {
     const json = jest.fn();
     const status = jest.fn().mockReturnValue({ json });
-    const res = { status } as unknown as TypedResponse<'listAllLogEntries'>;
+    const res = Object.assign(
+      Object.create(express.response) as TypedResponse<'listAllLogEntries'>,
+      { status },
+    );
     const next = jest.fn();
 
     await listAllLogEntries({ query: {} } as TypedRequest['listAllLogEntries'], res, next);
@@ -25,8 +30,8 @@ describe('logEntry.controller', () => {
     await listAllLogEntries(
       {
         authUser: { id: 'u1' },
-        query: { limit: 10, search: 'timeout' },
-      } as unknown as TypedRequest['listAllLogEntries'],
+        query: { limit: 20, search: 'timeout' },
+      } as TypedRequest['listAllLogEntries'],
       res,
       next,
     );
@@ -37,7 +42,10 @@ describe('logEntry.controller', () => {
   it('handles listLogFileEntries auth, query forwarding, and errors', async () => {
     const json = jest.fn();
     const status = jest.fn().mockReturnValue({ json });
-    const res = { status } as unknown as TypedResponse<'listLogFileEntries'>;
+    const res = Object.assign(
+      Object.create(express.response) as TypedResponse<'listLogFileEntries'>,
+      { status },
+    );
     const next = jest.fn();
 
     await listLogFileEntries(
@@ -55,7 +63,7 @@ describe('logEntry.controller', () => {
         authUser: { id: 'u1' },
         params: { fileId: 'f1' },
         query: { limit: 20 },
-      } as unknown as TypedRequest['listLogFileEntries'],
+      } as TypedRequest['listLogFileEntries'],
       res,
       next,
     );
@@ -66,7 +74,10 @@ describe('logEntry.controller', () => {
   it('handles listLogEntryLoggers auth, query forwarding, and errors', async () => {
     const json = jest.fn();
     const status = jest.fn().mockReturnValue({ json });
-    const res = { status } as unknown as TypedResponse<'listLogEntryLoggers'>;
+    const res = Object.assign(
+      Object.create(express.response) as TypedResponse<'listLogEntryLoggers'>,
+      { status },
+    );
     const next = jest.fn();
 
     await listLogEntryLoggers({ query: {} } as TypedRequest['listLogEntryLoggers'], res, next);
@@ -79,7 +90,7 @@ describe('logEntry.controller', () => {
       {
         authUser: { id: 'u1' },
         query: { fileId: 'f1', search: 'au', page: 1, limit: 15 },
-      } as unknown as TypedRequest['listLogEntryLoggers'],
+      } as TypedRequest['listLogEntryLoggers'],
       res,
       next,
     );

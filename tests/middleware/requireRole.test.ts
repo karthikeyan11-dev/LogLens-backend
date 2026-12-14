@@ -1,14 +1,14 @@
-import type { NextFunction, Request, Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 
 import { UserRole } from '../../src/constants/roles';
 import { requireRole } from '../../src/middleware/requireRole';
 import type { AppError } from '../../src/utils/AppError';
 
 describe('requireRole middleware', () => {
-  const res = {} as unknown as Response;
+  const res = Object.create(express.response) as Response;
 
   it('returns 401 when authUser is missing', () => {
-    const req = {} as unknown as Request;
+    const req = Object.create(express.request) as Request;
     const next = jest.fn() as NextFunction;
 
     requireRole(UserRole.SUPER_ADMIN)(req, res, next);
@@ -18,9 +18,9 @@ describe('requireRole middleware', () => {
   });
 
   it('returns 403 when user role is not allowed', () => {
-    const req = {
+    const req = Object.assign(Object.create(express.request) as Request, {
       authUser: { id: '1', email: 'u@test.com', role: UserRole.USER, isActive: true },
-    } as unknown as Request;
+    });
     const next = jest.fn() as NextFunction;
 
     requireRole(UserRole.SUPER_ADMIN)(req, res, next);
@@ -30,9 +30,9 @@ describe('requireRole middleware', () => {
   });
 
   it('calls next without error when role matches', () => {
-    const req = {
+    const req = Object.assign(Object.create(express.request) as Request, {
       authUser: { id: '1', email: 'admin@test.com', role: UserRole.SUPER_ADMIN, isActive: true },
-    } as unknown as Request;
+    });
     const next = jest.fn() as NextFunction;
 
     requireRole(UserRole.SUPER_ADMIN)(req, res, next);

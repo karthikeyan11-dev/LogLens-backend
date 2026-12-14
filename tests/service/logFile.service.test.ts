@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 
 import { ProcessingStatus } from '../../src/constants/log';
-import * as logProcessingQueueModule from '../../src/queue/logProcessing.queue';
+import { UserRole } from '../../src/constants/roles';
 import * as errorGroupRepo from '../../src/repo/errorGroup.repo';
 import * as logEntryRepo from '../../src/repo/logEntry.repo';
 import * as logFileRepo from '../../src/repo/logFile.repo';
@@ -21,6 +21,12 @@ jest.mock('../../src/repo/logFile.repo');
 jest.mock('../../src/repo/logEntry.repo');
 jest.mock('../../src/repo/user.repo');
 jest.mock('../../src/service/email.service');
+
+const addMock = jest.fn().mockResolvedValue(undefined);
+
+jest.mock('../../src/queue/logProcessing.queue', () => ({
+  getLogProcessingQueue: () => ({ add: addMock }),
+}));
 
 describe('logFile.service', () => {
   const ownerId = new Types.ObjectId().toString();
@@ -121,11 +127,7 @@ describe('logFile.service', () => {
       objectExists: jest.fn(),
       deleteObject: jest.fn().mockResolvedValue(undefined),
     };
-    const addMock = jest.fn().mockResolvedValue(undefined);
     jest.spyOn(storageModule, 'getStorageProvider').mockReturnValue(storageMock);
-    jest.spyOn(logProcessingQueueModule, 'getLogProcessingQueue').mockReturnValue({
-      add: addMock,
-    } as never);
     jest.mocked(logFileRepo.createLogFile).mockResolvedValueOnce(pendingRecord);
 
     const dto = await uploadLogFileAsyncService({
@@ -232,7 +234,13 @@ describe('logFile.service', () => {
       _id: new Types.ObjectId(ownerId),
       email: 'dev@loglens.dev',
       name: 'Dev User',
-    } as never);
+      role: UserRole.USER,
+      isActive: true,
+      deactivatedAt: null,
+      lastLoginAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
     jest.mocked(emailService.enqueueLogProcessedEmail).mockResolvedValue();
 
     const jobData = {
@@ -276,7 +284,13 @@ describe('logFile.service', () => {
       _id: new Types.ObjectId(ownerId),
       email: 'dev@loglens.dev',
       name: 'Dev User',
-    } as never);
+      role: UserRole.USER,
+      isActive: true,
+      deactivatedAt: null,
+      lastLoginAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
     await expect(processQueuedLogFileService(jobData)).rejects.toThrow(
       'Failed to finalize queued log file',
     );

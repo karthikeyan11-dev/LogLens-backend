@@ -1,23 +1,22 @@
-import { BrevoClient } from '@getbrevo/brevo';
-
 import { createBrevoEmailProvider } from '../../src/email/providers/brevo.provider';
 
 const mockSendTransacEmail = jest.fn();
+const mockBrevoClient = jest.fn();
 
 jest.mock('@getbrevo/brevo', () => ({
-  BrevoClient: jest.fn(),
+  get BrevoClient() {
+    return mockBrevoClient;
+  },
 }));
 
 describe('brevo email provider', () => {
   beforeEach(() => {
-    jest.mocked(BrevoClient).mockImplementation(
-      () =>
-        ({
-          transactionalEmails: {
-            sendTransacEmail: mockSendTransacEmail,
-          },
-        }) as unknown as BrevoClient,
-    );
+    jest.clearAllMocks();
+    mockBrevoClient.mockImplementation(() => ({
+      transactionalEmails: {
+        sendTransacEmail: mockSendTransacEmail,
+      },
+    }));
   });
 
   it('sends transactional email via BrevoClient and rethrows errors', async () => {
@@ -28,7 +27,7 @@ describe('brevo email provider', () => {
       fromAddress: 'noreply@loglens.dev',
     });
 
-    expect(BrevoClient).toHaveBeenCalledWith({ apiKey: 'secret-key' });
+    expect(mockBrevoClient).toHaveBeenCalledWith({ apiKey: 'secret-key' });
 
     await provider.send({
       to: 'dev@loglens.dev',
@@ -38,13 +37,13 @@ describe('brevo email provider', () => {
     });
 
     expect(mockSendTransacEmail).toHaveBeenCalledWith({
-      sender: { email: 'noreply@loglens.dev', name: 'LogLens' },
+      sender: { name: 'LogLens', email: 'noreply@loglens.dev' },
       to: [{ email: 'dev@loglens.dev', name: 'Dev User' }],
       subject: 'Reset code',
       htmlContent: '<p>123456</p>',
     });
 
-    mockSendTransacEmail.mockRejectedValueOnce(new Error('Brevo API down'));
+    mockSendTransacEmail.mockRejectedValueOnce(new Error('Brevo outage'));
     await expect(
       provider.send({
         to: 'dev@loglens.dev',
@@ -52,6 +51,6 @@ describe('brevo email provider', () => {
         subject: 'Reset code',
         html: '<p>123456</p>',
       }),
-    ).rejects.toThrow('Brevo API down');
+    ).rejects.toThrow('Brevo outage');
   });
 });

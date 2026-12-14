@@ -1,6 +1,11 @@
 import { Types } from 'mongoose';
 
-import { LogEntrySortField, LogSeverity, SortDirection } from '../../src/constants/log';
+import {
+  LogEntrySortField,
+  LogSeverity,
+  ProcessingStatus,
+  SortDirection,
+} from '../../src/constants/log';
 import * as logEntryRepo from '../../src/repo/logEntry.repo';
 import * as logFileRepo from '../../src/repo/logFile.repo';
 import {
@@ -16,6 +21,26 @@ describe('logEntry.service', () => {
   const ownerId = new Types.ObjectId().toString();
   const fileId = new Types.ObjectId().toString();
   const now = new Date('2026-12-13T10:00:00.000Z');
+
+  const sampleLogFile: logFileRepo.LogFileRecord = {
+    _id: new Types.ObjectId(fileId),
+    ownerId: new Types.ObjectId(ownerId),
+    originalFilename: 'app.log',
+    mimeType: 'text/plain',
+    fileSizeBytes: 100,
+    processingStatus: ProcessingStatus.COMPLETED,
+    processingError: null,
+    totalLineCount: 1,
+    parsedEntryCount: 1,
+    malformedLineCount: 0,
+    severityCounts: { error: 0, warn: 0, info: 1, debug: 0, trace: 0, fatal: 0, unknown: 0 },
+    loggers: ['app'],
+    earliestTimestamp: now,
+    latestTimestamp: now,
+    processedAt: now,
+    createdAt: now,
+    updatedAt: now,
+  };
 
   const sampleEntry: logEntryRepo.LogEntryRecord = {
     _id: new Types.ObjectId(),
@@ -67,7 +92,7 @@ describe('logEntry.service', () => {
       'Log file not found',
     );
 
-    jest.mocked(logFileRepo.findLogFileByIdForOwner).mockResolvedValueOnce({} as never);
+    jest.mocked(logFileRepo.findLogFileByIdForOwner).mockResolvedValueOnce(sampleLogFile);
     jest.mocked(logEntryRepo.findLogEntriesPaginated).mockResolvedValueOnce({
       items: [],
       pageInfo: { limit: 100, nextCursor: null, hasNextPage: false },
@@ -95,7 +120,7 @@ describe('logEntry.service', () => {
       'Log file not found',
     );
 
-    jest.mocked(logFileRepo.findLogFileByIdForOwner).mockResolvedValueOnce({} as never);
+    jest.mocked(logFileRepo.findLogFileByIdForOwner).mockResolvedValueOnce(sampleLogFile);
     jest.mocked(logEntryRepo.findLogEntriesPaginated).mockResolvedValueOnce({
       items: [sampleEntry],
       pageInfo: { limit: 50, nextCursor: 'next-c', hasNextPage: true },

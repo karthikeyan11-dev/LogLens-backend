@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 
 import { errorHandler } from '../../src/middleware/errorHandler';
 import { AppError } from '../../src/utils/AppError';
@@ -6,11 +6,14 @@ import { AppError } from '../../src/utils/AppError';
 const createMockRes = (): { res: Response; status: jest.Mock; json: jest.Mock } => {
   const json = jest.fn();
   const status = jest.fn().mockReturnValue({ json });
-  return { res: { status } as unknown as Response, status, json };
+  const res = Object.assign(Object.create(express.response) as Response, { status });
+  return { res, status, json };
 };
 
 describe('errorHandler middleware', () => {
-  const req = { headers: { 'x-request-id': 'req-1' } } as unknown as Request;
+  const req = Object.assign(Object.create(express.request) as Request, {
+    headers: { 'x-request-id': 'req-1' },
+  });
   const next = jest.fn() as NextFunction;
 
   it('handles AppError with and without errors array', () => {

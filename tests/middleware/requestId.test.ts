@@ -1,12 +1,12 @@
-import type { NextFunction, Request, Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 
 import { requestId } from '../../src/middleware/requestId';
 
 describe('requestId middleware', () => {
   it('generates a request id when header is missing', () => {
-    const req = { headers: {} } as unknown as Request;
+    const req = Object.assign(Object.create(express.request) as Request, { headers: {} });
     const setHeader = jest.fn();
-    const res = { setHeader } as unknown as Response;
+    const res = Object.assign(Object.create(express.response) as Response, { setHeader });
     const next = jest.fn() as NextFunction;
 
     requestId(req, res, next);
@@ -17,9 +17,11 @@ describe('requestId middleware', () => {
   });
 
   it('preserves incoming x-request-id header', () => {
-    const req = { headers: { 'x-request-id': 'req-123' } } as unknown as Request;
+    const req = Object.assign(Object.create(express.request) as Request, {
+      headers: { 'x-request-id': 'req-123' },
+    });
     const setHeader = jest.fn();
-    const res = { setHeader } as unknown as Response;
+    const res = Object.assign(Object.create(express.response) as Response, { setHeader });
     const next = jest.fn() as NextFunction;
 
     requestId(req, res, next);
