@@ -21,6 +21,7 @@ export type AppEnv = {
   };
   jwtSecret: string;
   jwtExpiresIn: string;
+  jwtRefreshExpiresDays: number;
   corsOrigin: string;
   maxUploadSizeMb: number;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
@@ -48,7 +49,8 @@ const envSchema = z
     REDIS_LOG_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
     WORKER_RETRIES: z.coerce.number().int().positive().max(10).default(3),
     JWT_SECRET: z.string().min(1, 'JWT_SECRET is required'),
-    JWT_EXPIRES_IN: z.string().min(1).default('1d'),
+    JWT_EXPIRES_IN: z.string().min(1).default('15m'),
+    JWT_REFRESH_EXPIRES_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
     MAX_UPLOAD_SIZE_MB: z.coerce.number().positive().default(10),
     LOG_LEVEL: z
@@ -98,6 +100,7 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env): AppEnv => {
     },
     jwtSecret: parsed.data.JWT_SECRET,
     jwtExpiresIn: parsed.data.JWT_EXPIRES_IN,
+    jwtRefreshExpiresDays: parsed.data.JWT_REFRESH_EXPIRES_DAYS,
     corsOrigin: parsed.data.CORS_ORIGIN,
     maxUploadSizeMb: parsed.data.MAX_UPLOAD_SIZE_MB,
     logLevel: parsed.data.LOG_LEVEL,

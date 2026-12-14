@@ -5,12 +5,15 @@ import { Types } from 'mongoose';
 import { OtpPurpose } from '../../src/constants/otp';
 import { UserRole } from '../../src/constants/roles';
 import * as otpRepo from '../../src/repo/otp.repo';
+import * as refreshSessionRepo from '../../src/repo/refreshSession.repo';
 import * as userRepo from '../../src/repo/user.repo';
 import {
   checkEmailAvailabilityService,
   forgotPasswordService,
   getMeService,
   loginUserService,
+  logoutUserService,
+  refreshTokenService,
   registerUserService,
   resetPasswordService,
   signAuthToken,
@@ -23,6 +26,7 @@ import * as otpUtils from '../../src/utils/otp';
 
 jest.mock('../../src/repo/user.repo');
 jest.mock('../../src/repo/otp.repo');
+jest.mock('../../src/repo/refreshSession.repo');
 jest.mock('../../src/service/email.service');
 
 describe('auth service', () => {
@@ -430,5 +434,81 @@ describe('auth service', () => {
     await expect(checkEmailAvailabilityService({ email: baseUser.email })).rejects.toThrow(
       'An account with this email already exists. Please try Sign in.',
     );
+  });
+
+  it('refreshTokenService rotates tokens, detects token reuse, and checks active user', async () => {
+    const incomingToken = 'r'.repeat(64);
+    const sessionRecord: refreshSessionRepo.RefreshSessionRecord = {
+      _id: new Types.ObjectId(),
+      userId: baseUser._id.toString(),
+      tokenHash: 'hash',
+      expiresAt: new Date(Date.now() + 60_000),
+      revokedAt: null,
+      replacedByTokenHash: null,
+      createdAt: now,
+    };
+
+    jest
+      .mocked(refreshSessionRepo.consumeRefreshSessionAtomically)
+      .mockResolvedValueOnce(sessionRecord);
+    jest.mocked(userRepo.findUserById).mockResolvedValueOnce(baseUser);
+    jest.mocked(refreshSessionRepo.createRefreshSession).mockResolvedValueOnce(sessionRecord);
+
+    const rotated = await refreshTokenService({ refreshToken: incomingToken });
+    expect(typeof rotated.token).toBe('string');
+    expect(typeof rotated.refreshToken).toBe('string');
+    expect(rotated.user.id).toBe(baseUser._id.toString());
+
+    // Reuse detection: token already revoked -> revokes all user sessions
+    jest.mocked(refreshSessionRepo.consumeRefreshSessionAtomically).mockResolvedValueOnce(null);
+    jest
+      .mocked(refreshSessionRepo.findRefreshSessionByHash)
+      .mockResolvedValueOnce({ ...sessionRecord, revokedAt: now });
+    await expect(refreshTokenService({ refreshToken: incomingToken })).rejects.toThrow(
+      'Invalid or expired refresh token',
+    );
+    expect(refreshSessionRepo.revokeAllRefreshSessionsForUser).toHaveBeenCalledWith(
+      baseUser._id.toString(),
+      expect.any(Date),
+    );
+
+    // Unknown or expired token (not revoked) -> throws 401 without revoking all
+    jest.mocked(refreshSessionRepo.consumeRefreshSessionAtomically).mockResolvedValueOnce(null);
+    jest.mocked(refreshSessionRepo.findRefreshSessionByHash).mockResolvedValueOnce(null);
+    await expect(refreshTokenService({ refreshToken: incomingToken })).rejects.toThrow(
+      'Invalid or expired refresh token',
+    );
+
+    // Missing user -> 401
+    jest
+      .mocked(refreshSessionRepo.consumeRefreshSessionAtomically)
+      .mockResolvedValueOnce(sessionRecord);
+    jest.mocked(userRepo.findUserById).mockResolvedValueOnce(null);
+    await expect(refreshTokenService({ refreshToken: incomingToken })).rejects.toThrow(
+      'Invalid or expired refresh token',
+    );
+
+    // Deactivated user -> revokes all sessions and throws 403
+    jest
+      .mocked(refreshSessionRepo.consumeRefreshSessionAtomically)
+      .mockResolvedValueOnce(sessionRecord);
+    jest.mocked(userRepo.findUserById).mockResolvedValueOnce({ ...baseUser, isActive: false });
+    await expect(refreshTokenService({ refreshToken: incomingToken })).rejects.toThrow(
+      'Account is deactivated',
+    );
+  });
+
+  it('logoutUserService revokes refresh session when token is provided', async () => {
+    const res1 = await logoutUserService(baseUser._id.toString(), {
+      refreshToken: 'refresh-123',
+    });
+    expect(res1).toEqual({ message: 'Logged out successfully' });
+    expect(refreshSessionRepo.revokeRefreshSessionByHash).toHaveBeenCalledWith(
+      expect.any(String),
+      baseUser._id.toString(),
+    );
+
+    const res2 = await logoutUserService(baseUser._id.toString());
+    expect(res2).toEqual({ message: 'Logged out successfully' });
   });
 });

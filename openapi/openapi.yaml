@@ -29,6 +29,10 @@ paths:
     $ref: ./paths/auth/checkEmail.yaml
   /auth/login:
     $ref: ./paths/auth/login.yaml
+  /auth/refresh:
+    $ref: ./paths/auth/refresh.yaml
+  /auth/logout:
+    $ref: ./paths/auth/logout.yaml
   /auth/me:
     $ref: ./paths/auth/me.yaml
   /auth/forgot-password:
@@ -84,6 +88,10 @@ components:
       $ref: ./schemas/auth/LoginRequest.yaml
     AuthResponse:
       $ref: ./schemas/auth/AuthResponse.yaml
+    RefreshTokenRequest:
+      $ref: ./schemas/auth/RefreshTokenRequest.yaml
+    LogoutRequest:
+      $ref: ./schemas/auth/LogoutRequest.yaml
     ForgotPasswordRequest:
       $ref: ./schemas/auth/ForgotPasswordRequest.yaml
     VerifyOtpRequest:

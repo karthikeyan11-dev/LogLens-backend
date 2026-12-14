@@ -12,6 +12,8 @@ import {
   LogFileModel,
   Otp,
   OtpModel,
+  RefreshSession,
+  RefreshSessionModel,
   SeverityCounts,
   User,
   UserModel,
@@ -25,6 +27,8 @@ describe('Typegoose models', () => {
     expect(LogEntry).toBeDefined();
     expect(ErrorGroup).toBeDefined();
     expect(Otp).toBeDefined();
+    expect(RefreshSession).toBeDefined();
+    expect(RefreshSessionModel.collection.name).toBe('refresh_sessions');
   });
   it('configures UserModel collection, defaults, and passwordHash select: false', () => {
     expect(UserModel.collection.name).toBe('users');

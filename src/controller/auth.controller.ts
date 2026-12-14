@@ -3,6 +3,8 @@ import {
   forgotPasswordService,
   getMeService,
   loginUserService,
+  logoutUserService,
+  refreshTokenService,
   registerUserService,
   resetPasswordService,
   verifyOtpService,
@@ -44,6 +46,35 @@ export const loginUser = async (
 ): Promise<void> => {
   try {
     const result = await loginUserService(req.body);
+    res.status(200).json(result);
+  } catch (err: unknown) {
+    next(err);
+  }
+};
+
+export const refreshToken = async (
+  req: TypedRequest['refreshToken'],
+  res: TypedResponse<'refreshToken'>,
+  next: TypedNext,
+): Promise<void> => {
+  try {
+    const result = await refreshTokenService(req.body);
+    res.status(200).json(result);
+  } catch (err: unknown) {
+    next(err);
+  }
+};
+
+export const logoutUser = async (
+  req: TypedRequest['logoutUser'],
+  res: TypedResponse<'logoutUser'>,
+  next: TypedNext,
+): Promise<void> => {
+  try {
+    if (!req.authUser) {
+      throw AppError.unauthorized('Authentication required');
+    }
+    const result = await logoutUserService(req.authUser.id, req.body);
     res.status(200).json(result);
   } catch (err: unknown) {
     next(err);
