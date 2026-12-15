@@ -160,5 +160,24 @@ describe('otp repo', () => {
     });
     await consumeResetTokenAtomically('token-hash-2', OtpPurpose.PASSWORD_RESET);
     expect(execDefault).toHaveBeenCalled();
+
+    const execWithEmail = jest.fn().mockResolvedValueOnce(null);
+    mockOtpModel.findOneAndUpdate.mockReturnValue({
+      lean: jest.fn().mockReturnValue({ exec: execWithEmail }),
+    });
+    await consumeResetTokenAtomically(
+      'token-hash-3',
+      OtpPurpose.SIGNUP_VERIFICATION,
+      now,
+      ' User@Example.com ',
+    );
+    expect(mockOtpModel.findOneAndUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        purpose: OtpPurpose.SIGNUP_VERIFICATION,
+        email: 'user@example.com',
+      }),
+      expect.any(Object),
+      { new: true },
+    );
   });
 });

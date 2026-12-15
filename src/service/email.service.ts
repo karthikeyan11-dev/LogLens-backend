@@ -4,6 +4,7 @@ import { createEmailProvider } from '../email/email.factory';
 import { getEmailQueue } from '../queue/email.queue';
 import { logProcessedEmailTemplate } from '../templates/email/logProcessed.template';
 import { passwordResetEmailTemplate } from '../templates/email/passwordReset.template';
+import { signupVerificationEmailTemplate } from '../templates/email/signupVerification.template';
 import { welcomeEmailTemplate } from '../templates/email/welcome.template';
 import { AppError } from '../utils/AppError';
 import { logger } from '../utils/logger';
@@ -53,6 +54,22 @@ const enqueueEmail = async (
   }
 };
 
+const dispatchOtpEmail = async (
+  to: string,
+  toName: string,
+  subject: string,
+  html: string,
+  logContext: string,
+): Promise<void> => {
+  try {
+    await sendEmailDirect(to, toName, subject, html);
+    logger.info({ to }, `${logContext} OTP email sent`);
+  } catch (err: unknown) {
+    logger.error({ to, err }, `Failed to send ${logContext.toLowerCase()} OTP email`);
+    throw new AppError(502, 'Unable to send verification email at this time');
+  }
+};
+
 export const sendPasswordResetOtpEmail = async (
   input: SendPasswordResetOtpInput,
 ): Promise<void> => {
@@ -63,18 +80,30 @@ export const sendPasswordResetOtpEmail = async (
     expiryMinutes,
   });
 
-  try {
-    await sendEmailDirect(
-      input.to,
-      input.toName,
-      'LogLens — Password Reset Verification Code',
-      html,
-    );
-    logger.info({ to: input.to }, 'Password reset OTP email sent');
-  } catch (err: unknown) {
-    logger.error({ to: input.to, err }, 'Failed to send password reset OTP email');
-    throw new AppError(502, 'Unable to send verification email at this time');
-  }
+  await dispatchOtpEmail(
+    input.to,
+    input.toName,
+    'LogLens — Password Reset Verification Code',
+    html,
+    'Password reset',
+  );
+};
+
+export const sendSignupOtpEmail = async (input: SendPasswordResetOtpInput): Promise<void> => {
+  const expiryMinutes = input.expiresMinutes ?? env.otp.expiresMinutes;
+  const html = signupVerificationEmailTemplate({
+    name: input.toName,
+    otp: input.otp,
+    expiryMinutes,
+  });
+
+  await dispatchOtpEmail(
+    input.to,
+    input.toName,
+    'LogLens — Email Verification Code',
+    html,
+    'Signup verification',
+  );
 };
 
 export const enqueueWelcomeEmail = async ({

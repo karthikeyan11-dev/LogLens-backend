@@ -95,11 +95,13 @@ export const consumeResetTokenAtomically = async (
   resetTokenHash: string,
   purpose: OtpPurpose,
   now: Date = new Date(),
+  email?: string,
 ): Promise<OtpRecord | null> =>
   OtpModel.findOneAndUpdate(
     {
       resetTokenHash,
       purpose,
+      ...(email ? { email: email.toLowerCase().trim() } : {}),
       usedAt: null,
       verifiedAt: { $ne: null },
       expiresAt: { $gt: now },

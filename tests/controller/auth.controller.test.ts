@@ -10,7 +10,9 @@ import {
   refreshToken,
   registerUser,
   resetPassword,
+  sendSignupOtp,
   verifyOtp,
+  verifySignupOtp,
 } from '../../src/controller/auth.controller';
 import * as authService from '../../src/service/auth.service';
 import type { TypedRequest } from '../../src/types/api';
@@ -28,6 +30,8 @@ const createRes = <
     | 'getMe'
     | 'forgotPassword'
     | 'verifyOtp'
+    | 'sendSignupOtp'
+    | 'verifySignupOtp'
     | 'resetPassword',
 >(): {
   res: TypedResponse<T>;
@@ -260,5 +264,51 @@ describe('auth controller', () => {
     jest.mocked(authService.logoutUserService).mockRejectedValueOnce(new Error('fail'));
     await logoutUser({ authUser: { id: 'u1' }, body: {} } as TypedRequest['logoutUser'], res, next);
     expect(next).toHaveBeenCalledTimes(2);
+  });
+
+  it('sendSignupOtp returns 200 and forwards errors', async () => {
+    const msg = { message: 'Verification code sent to your email.' };
+    jest.mocked(authService.sendSignupOtpService).mockResolvedValueOnce(msg);
+    const { res, status, json } = createRes<'sendSignupOtp'>();
+    const next = jest.fn();
+
+    await sendSignupOtp(
+      { body: { name: 'Dev', email: 'dev@loglens.dev' } } as TypedRequest['sendSignupOtp'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith(msg);
+
+    jest.mocked(authService.sendSignupOtpService).mockRejectedValueOnce(new Error('fail'));
+    await sendSignupOtp(
+      { body: { name: 'Dev', email: 'dev@loglens.dev' } } as TypedRequest['sendSignupOtp'],
+      res,
+      next,
+    );
+    expect(next).toHaveBeenCalled();
+  });
+
+  it('verifySignupOtp returns 200 and forwards errors', async () => {
+    const msg = { message: 'Verified', verificationToken: 'b'.repeat(64) };
+    jest.mocked(authService.verifySignupOtpService).mockResolvedValueOnce(msg);
+    const { res, status, json } = createRes<'verifySignupOtp'>();
+    const next = jest.fn();
+
+    await verifySignupOtp(
+      { body: { email: 'dev@loglens.dev', otp: '123456' } } as TypedRequest['verifySignupOtp'],
+      res,
+      next,
+    );
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith(msg);
+
+    jest.mocked(authService.verifySignupOtpService).mockRejectedValueOnce(new Error('fail'));
+    await verifySignupOtp(
+      { body: { email: 'dev@loglens.dev', otp: '123456' } } as TypedRequest['verifySignupOtp'],
+      res,
+      next,
+    );
+    expect(next).toHaveBeenCalled();
   });
 });

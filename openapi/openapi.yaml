@@ -29,6 +29,10 @@ paths:
     $ref: ./paths/health/getHealth.yaml
   /auth/register:
     $ref: ./paths/auth/register.yaml
+  /auth/register/send-otp:
+    $ref: ./paths/auth/sendSignupOtp.yaml
+  /auth/register/verify-otp:
+    $ref: ./paths/auth/verifySignupOtp.yaml
   /auth/check-email:
     $ref: ./paths/auth/checkEmail.yaml
   /auth/login:
@@ -114,6 +118,10 @@ components:
       $ref: ./schemas/auth/VerifyOtpRequest.yaml
     VerifyOtpResponse:
       $ref: ./schemas/auth/VerifyOtpResponse.yaml
+    SendSignupOtpRequest:
+      $ref: ./schemas/auth/SendSignupOtpRequest.yaml
+    VerifySignupOtpResponse:
+      $ref: ./schemas/auth/VerifySignupOtpResponse.yaml
     ResetPasswordRequest:
       $ref: ./schemas/auth/ResetPasswordRequest.yaml
     SeverityCounts:

@@ -23,6 +23,12 @@ post:
         application/json:
           schema:
             $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Invalid or expired email verification token
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
     '409':
       description: Email already registered
       content:
