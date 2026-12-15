@@ -116,7 +116,7 @@ pnpm dev          # Starts Vite at http://localhost:5173
 ```bash
 pnpm format:check
 pnpm lint
-pnpm test:coverage   # 50 test suites, 149 tests, 100% coverage
+pnpm test:coverage   # 54 test suites, 161 tests, 100% coverage
 pnpm build
 ```
 
@@ -133,7 +133,46 @@ pnpm build
 
 ## Screenshots & Demonstration
 
-- _(Add screenshots or a screen-recording demo link here before final submission — e.g., Landing Page, 3-Step Sign Up OTP Flow, User Workspace Overview, File Investigation & Error Groups, and Super Admin Dashboard.)_
+### Demo Videos
+
+- **Application Walkthrough:** [Watch LogLens Demo Video (`loglens-demo.webm`)](./docs/demo/loglens-demo.webm)
+- **Log File Upload & Asynchronous Parsing Flow:** [Watch Upload & Parsing Demo (`log-upload-and-parsing-demo.webm`)](./docs/demo/log-upload-and-parsing-demo.webm)
+
+### Landing Page
+
+<img src="./docs/screenshots/01-landing-hero.jpg" alt="LogLens Landing Page" width="100%" />
+
+### 3-Step Sign Up & Email OTP Verification
+
+<img src="./docs/screenshots/02-signup-otp-verification.png" alt="3-Step Sign Up Email OTP Verification" width="100%" />
+
+### User Workspace Overview
+
+<img src="./docs/screenshots/03-workspace-overview.png" alt="User Workspace Overview Dashboard" width="100%" />
+
+### Uploaded Files & Async Status Tracking
+
+<img src="./docs/screenshots/04-uploaded-files.png" alt="Uploaded Log Files Page" width="100%" />
+
+### Log Entries Explorer
+
+<img src="./docs/screenshots/05-log-entries.png" alt="Log Entries Explorer" width="100%" />
+
+### File Investigation & Error Grouping
+
+<img src="./docs/screenshots/06-file-investigation.png" alt="File Investigation and Severity Distribution" width="100%" />
+
+### Super Admin — Platform Metrics
+
+<img src="./docs/screenshots/07-admin-platform-metrics.png" alt="Super Admin Platform Metrics" width="100%" />
+
+### Super Admin — User Management
+
+<img src="./docs/screenshots/08-admin-user-management.png" alt="Super Admin User Management" width="100%" />
+
+### Super Admin — Inquiries & Bug Reports
+
+<img src="./docs/screenshots/09-admin-inquiries-bugs.png" alt="Super Admin Inquiries and Bug Reports" width="100%" />
 
 ---
 
