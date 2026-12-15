@@ -9,6 +9,12 @@ export enum ContactStatus {
   RESOLVED = 'RESOLVED',
 }
 
+export const ALLOWED_CONTACT_STATUS_TRANSITIONS: Record<ContactStatus, readonly ContactStatus[]> = {
+  [ContactStatus.OPEN]: [ContactStatus.IN_REVIEW, ContactStatus.RESOLVED],
+  [ContactStatus.IN_REVIEW]: [ContactStatus.RESOLVED],
+  [ContactStatus.RESOLVED]: [],
+};
+
 export const CONTACT_INQUIRY_LIMITS = {
   NAME_MIN: 2,
   NAME_MAX: 100,
@@ -27,6 +33,7 @@ export const ADMIN_INQUIRIES_ALLOWED_LIMITS = [10, 20, 50] as const;
 export const CONTACT_ERROR_MESSAGES = {
   AUTH_REQUIRED: 'Authentication required',
   INQUIRY_NOT_FOUND: 'Inquiry not found',
+  INVALID_STATUS_TRANSITION: 'Cannot downgrade or modify a finalized inquiry status',
   INVALID_LIMIT: 'Invalid pagination limit; allowed values are 10, 20, or 50',
   INVALID_INPUT: 'Name, email, subject, and message must not be empty',
 } as const;
