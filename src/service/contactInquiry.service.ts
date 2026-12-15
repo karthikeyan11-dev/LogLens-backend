@@ -2,6 +2,7 @@ import {
   ADMIN_INQUIRIES_ALLOWED_LIMITS,
   ADMIN_INQUIRIES_DEFAULT_LIMIT,
   ADMIN_INQUIRIES_DEFAULT_PAGE,
+  ALLOWED_CONTACT_STATUS_TRANSITIONS,
   CONTACT_ERROR_MESSAGES,
   CONTACT_INQUIRY_LIMITS,
   ContactCategory,
@@ -17,6 +18,7 @@ import type {
 import {
   createContactInquiry,
   findAdminInquiries,
+  findContactInquiryById,
   updateContactInquiryStatus,
 } from '../repo/contactInquiry.repo';
 import { toContactInquirySummaryDto } from '../transformer/contactInquiry.transformer';
@@ -97,7 +99,18 @@ export const updateAdminInquiryStatusService = async (
   inquiryId: string,
   body: UpdateInquiryStatusRequestDto,
 ): Promise<ContactInquirySummaryDto> => {
-  const updated = await updateContactInquiryStatus(inquiryId, STATUS_MAP[body.status]);
+  const existing = await findContactInquiryById(inquiryId);
+  if (!existing) {
+    throw AppError.notFound(CONTACT_ERROR_MESSAGES.INQUIRY_NOT_FOUND);
+  }
+
+  const nextStatus = STATUS_MAP[body.status];
+  const allowedNext = ALLOWED_CONTACT_STATUS_TRANSITIONS[existing.status];
+  if (!allowedNext.includes(nextStatus)) {
+    throw AppError.conflict(CONTACT_ERROR_MESSAGES.INVALID_STATUS_TRANSITION);
+  }
+
+  const updated = await updateContactInquiryStatus(inquiryId, nextStatus);
   if (!updated) {
     throw AppError.notFound(CONTACT_ERROR_MESSAGES.INQUIRY_NOT_FOUND);
   }
