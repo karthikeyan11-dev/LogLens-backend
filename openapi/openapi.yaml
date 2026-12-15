@@ -9,17 +9,154 @@ servers:
   - url: /api
     description: Local development server
 
+security:
+  - bearerAuth: []
+
 tags:
   - name: Health
     description: Service health and readiness endpoints
+  - name: Auth
+    description: User registration, login, password reset, and authenticated profile endpoints
+  - name: Logs
+    description: Log file upload, parsing, and investigation endpoints
+  - name: Admin
+    description: Super Admin user management and platform-wide metrics endpoints
+  - name: Contact
+    description: Public contact discussions and bug report submissions
 
 paths:
   /health:
     $ref: ./paths/health/getHealth.yaml
+  /auth/register:
+    $ref: ./paths/auth/register.yaml
+  /auth/register/send-otp:
+    $ref: ./paths/auth/sendSignupOtp.yaml
+  /auth/register/verify-otp:
+    $ref: ./paths/auth/verifySignupOtp.yaml
+  /auth/check-email:
+    $ref: ./paths/auth/checkEmail.yaml
+  /auth/login:
+    $ref: ./paths/auth/login.yaml
+  /auth/refresh:
+    $ref: ./paths/auth/refresh.yaml
+  /auth/logout:
+    $ref: ./paths/auth/logout.yaml
+  /auth/me:
+    $ref: ./paths/auth/me.yaml
+  /auth/forgot-password:
+    $ref: ./paths/auth/forgotPassword.yaml
+  /auth/verify-otp:
+    $ref: ./paths/auth/verifyOtp.yaml
+  /auth/reset-password:
+    $ref: ./paths/auth/resetPassword.yaml
+  /logs:
+    $ref: ./paths/logs/listLogFiles.yaml
+  /logs/upload:
+    $ref: ./paths/logs/uploadLogFile.yaml
+  /logs/entries:
+    $ref: ./paths/logs/listAllLogEntries.yaml
+  /logs/loggers:
+    $ref: ./paths/logs/listLogEntryLoggers.yaml
+  /logs/analytics:
+    $ref: ./paths/logs/getWorkspaceAnalytics.yaml
+  /logs/{fileId}:
+    $ref: ./paths/logs/logFileById.yaml
+  /logs/{fileId}/entries:
+    $ref: ./paths/logs/listLogFileEntries.yaml
+  /logs/{fileId}/error-groups:
+    $ref: ./paths/logs/listFileErrorGroups.yaml
+  /logs/{fileId}/analytics:
+    $ref: ./paths/logs/getFileAnalytics.yaml
+  /logs/{fileId}/export:
+    $ref: ./paths/logs/exportLogFileCsv.yaml
+  /admin/users:
+    $ref: ./paths/admin/listAdminUsers.yaml
+  /admin/users/{userId}/status:
+    $ref: ./paths/admin/updateAdminUserStatus.yaml
+  /admin/metrics:
+    $ref: ./paths/admin/getAdminMetrics.yaml
+  /admin/inquiries:
+    $ref: ./paths/admin/listAdminInquiries.yaml
+  /admin/inquiries/{inquiryId}/status:
+    $ref: ./paths/admin/updateAdminInquiryStatus.yaml
+  /contact:
+    $ref: ./paths/contact/submitInquiry.yaml
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
     HealthResponse:
       $ref: ./schemas/common/HealthResponse.yaml
     ErrorResponse:
       $ref: ./schemas/common/ErrorResponse.yaml
+    MessageResponse:
+      $ref: ./schemas/common/MessageResponse.yaml
+    CursorPageInfo:
+      $ref: ./schemas/common/CursorPageInfo.yaml
+    UserProfile:
+      $ref: ./schemas/auth/UserProfile.yaml
+    RegisterRequest:
+      $ref: ./schemas/auth/RegisterRequest.yaml
+    CheckEmailRequest:
+      $ref: ./schemas/auth/CheckEmailRequest.yaml
+    LoginRequest:
+      $ref: ./schemas/auth/LoginRequest.yaml
+    AuthResponse:
+      $ref: ./schemas/auth/AuthResponse.yaml
+    RefreshTokenRequest:
+      $ref: ./schemas/auth/RefreshTokenRequest.yaml
+    LogoutRequest:
+      $ref: ./schemas/auth/LogoutRequest.yaml
+    ForgotPasswordRequest:
+      $ref: ./schemas/auth/ForgotPasswordRequest.yaml
+    VerifyOtpRequest:
+      $ref: ./schemas/auth/VerifyOtpRequest.yaml
+    VerifyOtpResponse:
+      $ref: ./schemas/auth/VerifyOtpResponse.yaml
+    SendSignupOtpRequest:
+      $ref: ./schemas/auth/SendSignupOtpRequest.yaml
+    VerifySignupOtpResponse:
+      $ref: ./schemas/auth/VerifySignupOtpResponse.yaml
+    ResetPasswordRequest:
+      $ref: ./schemas/auth/ResetPasswordRequest.yaml
+    SeverityCounts:
+      $ref: ./schemas/logs/SeverityCounts.yaml
+    LogFileSummary:
+      $ref: ./schemas/logs/LogFileSummary.yaml
+    LogFileListResponse:
+      $ref: ./schemas/logs/LogFileListResponse.yaml
+    LogEntry:
+      $ref: ./schemas/logs/LogEntry.yaml
+    LogEntryListResponse:
+      $ref: ./schemas/logs/LogEntryListResponse.yaml
+    LoggersResponse:
+      $ref: ./schemas/logs/LoggersResponse.yaml
+    ErrorGroup:
+      $ref: ./schemas/logs/ErrorGroup.yaml
+    ErrorGroupListResponse:
+      $ref: ./schemas/logs/ErrorGroupListResponse.yaml
+    TimelineBucket:
+      $ref: ./schemas/logs/TimelineBucket.yaml
+    AdminUserSummary:
+      $ref: ./schemas/admin/AdminUserSummary.yaml
+    AdminUserListResponse:
+      $ref: ./schemas/admin/AdminUserListResponse.yaml
+    UpdateUserStatusRequest:
+      $ref: ./schemas/admin/UpdateUserStatusRequest.yaml
+    AdminMetricsResponse:
+      $ref: ./schemas/admin/AdminMetricsResponse.yaml
+    LogAnalyticsResponse:
+      $ref: ./schemas/logs/LogAnalyticsResponse.yaml
+    SubmitInquiryRequest:
+      $ref: ./schemas/contact/SubmitInquiryRequest.yaml
+    ContactInquirySummary:
+      $ref: ./schemas/contact/ContactInquirySummary.yaml
+    AdminInquiryListResponse:
+      $ref: ./schemas/contact/AdminInquiryListResponse.yaml
+    UpdateInquiryStatusRequest:
+      $ref: ./schemas/contact/UpdateInquiryStatusRequest.yaml

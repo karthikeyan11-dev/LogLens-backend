@@ -1,4 +1,16 @@
 process.env.NODE_ENV = 'test';
 process.env.PORT = '4000';
 process.env.MONGODB_URI = 'mongodb://localhost:27017/loglens_test';
+process.env.REDIS_URL = 'redis://localhost:6379';
+process.env.REDIS_KEY_PREFIX = 'loglens_test:';
+process.env.STORAGE_PROVIDER = 'redis';
+process.env.STORAGE_LOCAL_DIR = 'uploads';
+process.env.REDIS_LOG_TTL_SECONDS = '3600';
+process.env.WORKER_RETRIES = '3';
 process.env.JWT_SECRET = 'test_jwt_secret';
+process.env.LOG_LEVEL = 'silent';
+process.env.EMAIL_PROVIDER = 'console';
+process.env.EMAIL_FROM_NAME = 'LogLens';
+process.env.EMAIL_FROM_ADDRESS = 'noreply@loglens.dev';
+process.env.OTP_EXPIRES_MINUTES = '10';
+process.env.OTP_MAX_ATTEMPTS = '5';

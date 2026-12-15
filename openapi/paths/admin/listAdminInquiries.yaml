@@ -1,0 +1,81 @@
+get:
+  tags:
+    - Admin
+  summary: List and search submitted contact inquiries and bug reports (Super Admin only)
+  operationId: listAdminInquiries
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        enum:
+          - 10
+          - 20
+          - 50
+        default: 20
+    - name: category
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - DISCUSSION
+          - BUG_REPORT
+    - name: status
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - OPEN
+          - IN_REVIEW
+          - RESOLVED
+    - name: search
+      in: query
+      required: false
+      allowReserved: true
+      description: Case-insensitive search on sender name, email, subject, or message
+      schema:
+        type: string
+        maxLength: 200
+  responses:
+    '200':
+      description: Paginated list of submitted inquiries and bug reports
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/contact/AdminInquiryListResponse.yaml
+    '400':
+      description: Invalid query parameters
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '403':
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

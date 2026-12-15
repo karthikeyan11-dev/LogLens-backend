@@ -46,6 +46,8 @@ export class SeverityCounts {
   },
 })
 @index({ ownerId: 1, createdAt: -1 })
+@index({ ownerId: 1, createdAt: -1, _id: -1 })
+@index({ ownerId: 1, processingStatus: 1, createdAt: -1, _id: -1 })
 @index({ _id: 1, ownerId: 1 })
 @index({ processingStatus: 1, createdAt: -1 })
 export class LogFile {
@@ -83,6 +85,9 @@ export class LogFile {
 
   @prop({ required: true, default: () => ({}), type: () => SeverityCounts })
   public severityCounts!: SeverityCounts;
+
+  @prop({ required: true, default: () => [], type: () => [String] })
+  public loggers!: string[];
 
   @prop({ default: null, type: () => Date })
   public earliestTimestamp!: Date | null;

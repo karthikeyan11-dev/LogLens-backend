@@ -1,0 +1,100 @@
+get:
+  tags:
+    - Logs
+  summary: List uploaded log files for the authenticated user
+  operationId: listLogFiles
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    - name: search
+      in: query
+      required: false
+      allowReserved: true
+      description: Case-insensitive filename substring search on originalFilename
+      schema:
+        type: string
+        maxLength: 200
+    - name: status
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - PENDING
+          - PROCESSING
+          - COMPLETED
+          - COMPLETED_WITH_ERRORS
+          - FAILED
+    - name: fromDate
+      in: query
+      required: false
+      allowReserved: true
+      schema:
+        type: string
+        format: date-time
+    - name: toDate
+      in: query
+      required: false
+      allowReserved: true
+      schema:
+        type: string
+        format: date-time
+    - name: sortBy
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - createdAt
+          - originalFilename
+          - fileSizeBytes
+          - parsedEntryCount
+          - processingStatus
+        default: createdAt
+    - name: sortOrder
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - asc
+          - desc
+        default: desc
+  responses:
+    '200':
+      description: Paginated list of uploaded log file summaries
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/logs/LogFileListResponse.yaml
+    '400':
+      description: Invalid query parameters or cursor
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

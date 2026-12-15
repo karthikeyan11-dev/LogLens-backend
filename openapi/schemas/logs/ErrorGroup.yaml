@@ -1,0 +1,40 @@
+type: object
+additionalProperties: false
+required:
+  - id
+  - logFileId
+  - fingerprint
+  - normalizedMessage
+  - sampleRawMessage
+  - severity
+  - occurrenceCount
+  - firstSeenAt
+  - lastSeenAt
+properties:
+  id:
+    type: string
+  logFileId:
+    type: string
+  fingerprint:
+    type: string
+  normalizedMessage:
+    type: string
+  sampleRawMessage:
+    type: string
+  severity:
+    type: string
+    enum:
+      - FATAL
+      - ERROR
+      - WARN
+  occurrenceCount:
+    type: integer
+    minimum: 1
+  firstSeenAt:
+    type: string
+    format: date-time
+    nullable: true
+  lastSeenAt:
+    type: string
+    format: date-time
+    nullable: true

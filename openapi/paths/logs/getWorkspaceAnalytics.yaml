@@ -1,0 +1,41 @@
+get:
+  tags:
+    - Logs
+  summary: Get severity distribution and activity timeline analytics across all files owned by the user
+  operationId: getWorkspaceAnalytics
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: granularity
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+          - hour
+          - day
+  responses:
+    '200':
+      description: Workspace analytics summary
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/logs/LogAnalyticsResponse.yaml
+    '400':
+      description: Invalid query parameters
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

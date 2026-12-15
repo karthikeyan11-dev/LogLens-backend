@@ -6,9 +6,19 @@ info:
 servers:
   - url: /api
     description: Local development server
+security:
+  - bearerAuth: []
 tags:
   - name: Health
     description: Service health and readiness endpoints
+  - name: Auth
+    description: User registration, login, password reset, and authenticated profile endpoints
+  - name: Logs
+    description: Log file upload, parsing, and investigation endpoints
+  - name: Admin
+    description: Super Admin user management and platform-wide metrics endpoints
+  - name: Contact
+    description: Public contact discussions and bug report submissions
 paths:
   /health:
     get:
@@ -16,6 +26,7 @@ paths:
         - Health
       summary: Service health check
       operationId: getHealth
+      security: []
       responses:
         '200':
           description: Service is healthy
@@ -23,7 +34,1665 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/register:
+    post:
+      tags:
+        - Auth
+      summary: Register a new normal user account
+      operationId: registerUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid or expired email verification token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/register/send-otp:
+    post:
+      tags:
+        - Auth
+      summary: Send a registration email verification OTP
+      operationId: sendSignupOtp
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendSignupOtpRequest'
+      responses:
+        '200':
+          description: Verification code sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Account already exists for this email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: OTP resend cooldown active
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Email delivery failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/register/verify-otp:
+    post:
+      tags:
+        - Auth
+      summary: Verify registration email OTP and issue single-use verification token
+      operationId: verifySignupOtp
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOtpRequest'
+      responses:
+        '200':
+          description: Email verified
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifySignupOtpResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid or expired verification code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many verification attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/check-email:
+    post:
+      tags:
+        - Auth
+      summary: Check whether an email address is available for registration
+      operationId: checkEmail
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckEmailRequest'
+      responses:
+        '200':
+          description: Email is available for registration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Account already exists for this email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/login:
+    post:
+      tags:
+        - Auth
+      summary: Authenticate user and issue JWT
+      operationId: loginUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Account is deactivated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/refresh:
+    post:
+      tags:
+        - Auth
+      summary: Rotate refresh token and issue new access and refresh tokens
+      operationId: refreshToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Tokens rotated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid or expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Account is deactivated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/logout:
+    post:
+      tags:
+        - Auth
+      summary: Revoke current refresh token session
+      operationId: logoutUser
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+      responses:
+        '200':
+          description: Logged out successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/me:
+    get:
+      tags:
+        - Auth
+      summary: Get current authenticated user profile
+      operationId: getMe
+      responses:
+        '200':
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Account is deactivated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/forgot-password:
+    post:
+      tags:
+        - Auth
+      summary: Request a password reset OTP email
+      operationId: forgotPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        '200':
+          description: Verification code sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Account is deactivated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: No account exists for this email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: OTP resend cooldown active
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Email delivery failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/verify-otp:
+    post:
+      tags:
+        - Auth
+      summary: Verify a 6-digit password reset OTP
+      operationId: verifyOtp
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOtpRequest'
+      responses:
+        '200':
+          description: OTP verified and short-lived reset token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyOtpResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid or expired OTP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many verification attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/reset-password:
+    post:
+      tags:
+        - Auth
+      summary: Reset password using verified reset token
+      operationId: resetPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '200':
+          description: Password updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid or expired reset token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Account is deactivated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs:
+    get:
+      tags:
+        - Logs
+      summary: List uploaded log files for the authenticated user
+      operationId: listLogFiles
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: search
+          in: query
+          required: false
+          allowReserved: true
+          description: Case-insensitive filename substring search on originalFilename
+          schema:
+            type: string
+            maxLength: 200
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - PENDING
+              - PROCESSING
+              - COMPLETED
+              - COMPLETED_WITH_ERRORS
+              - FAILED
+        - name: fromDate
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            format: date-time
+        - name: toDate
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            format: date-time
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - createdAt
+              - originalFilename
+              - fileSizeBytes
+              - parsedEntryCount
+              - processingStatus
+            default: createdAt
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+      responses:
+        '200':
+          description: Paginated list of uploaded log file summaries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogFileListResponse'
+        '400':
+          description: Invalid query parameters or cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/upload:
+    post:
+      tags:
+        - Logs
+      summary: Upload and parse a log file
+      operationId: uploadLogFile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '202':
+          description: Log file accepted and queued for asynchronous processing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogFileSummary'
+        '400':
+          description: Validation error or missing/empty file
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Uploaded file exceeds maximum allowed size
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '415':
+          description: Unsupported file type or binary payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/entries:
+    get:
+      tags:
+        - Logs
+      summary: List parsed log entries across all files owned by the authenticated user
+      operationId: listAllLogEntries
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 20
+              - 50
+              - 100
+            default: 20
+        - name: fileId
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+        - name: search
+          in: query
+          required: false
+          allowReserved: true
+          description: Token-based full-text search across message and rawContent using MongoDB $text index
+          schema:
+            type: string
+            maxLength: 200
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - ERROR
+              - WARN
+              - INFO
+              - DEBUG
+              - TRACE
+              - FATAL
+              - UNKNOWN
+        - name: isMalformed
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: logger
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            maxLength: 120
+        - name: fingerprint
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 128
+        - name: fromDate
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            format: date-time
+        - name: toDate
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            format: date-time
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - timestamp
+              - lineNumber
+              - severity
+            default: timestamp
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+      responses:
+        '200':
+          description: Paginated list of parsed log entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogEntryListResponse'
+        '400':
+          description: Invalid query parameters or cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Referenced log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/loggers:
+    get:
+      tags:
+        - Logs
+      summary: List distinct logger names across uploaded log files for the authenticated user
+      operationId: listLogEntryLoggers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: query
+          required: false
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 15
+      responses:
+        '200':
+          description: Paginated distinct sorted logger names
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoggersResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Referenced log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/analytics:
+    get:
+      tags:
+        - Logs
+      summary: Get severity distribution and activity timeline analytics across all files owned by the user
+      operationId: getWorkspaceAnalytics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: granularity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - hour
+              - day
+      responses:
+        '200':
+          description: Workspace analytics summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogAnalyticsResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/{fileId}:
+    get:
+      tags:
+        - Logs
+      summary: Get metadata and processing status for a specific log file
+      operationId: getLogFileById
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+      responses:
+        '200':
+          description: Log file metadata summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogFileSummary'
+        '400':
+          description: Invalid fileId format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+        - Logs
+      summary: Delete a log file and all of its parsed entries
+      operationId: deleteLogFile
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+      responses:
+        '200':
+          description: Log file deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Invalid fileId format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/{fileId}/entries:
+    get:
+      tags:
+        - Logs
+      summary: List parsed log entries for a specific uploaded log file
+      operationId: listLogFileEntries
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 20
+              - 50
+              - 100
+            default: 20
+        - name: search
+          in: query
+          required: false
+          allowReserved: true
+          description: Token-based full-text search across message and rawContent using MongoDB $text index
+          schema:
+            type: string
+            maxLength: 200
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - ERROR
+              - WARN
+              - INFO
+              - DEBUG
+              - TRACE
+              - FATAL
+              - UNKNOWN
+        - name: isMalformed
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: logger
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            maxLength: 120
+        - name: fingerprint
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 128
+        - name: fromDate
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            format: date-time
+        - name: toDate
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+            format: date-time
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - timestamp
+              - lineNumber
+              - severity
+            default: lineNumber
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+      responses:
+        '200':
+          description: Paginated list of parsed log entries for the log file
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogEntryListResponse'
+        '400':
+          description: Invalid path/query parameters or cursor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/{fileId}/error-groups:
+    get:
+      tags:
+        - Logs
+      summary: List grouped recurring errors and warnings for a specific log file
+      operationId: listFileErrorGroups
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - FATAL
+              - ERROR
+              - WARN
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - occurrenceCount
+              - lastSeenAt
+              - firstSeenAt
+            default: occurrenceCount
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: Paginated repeated error groups
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorGroupListResponse'
+        '400':
+          description: Invalid fileId or query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/{fileId}/analytics:
+    get:
+      tags:
+        - Logs
+      summary: Get severity distribution and activity timeline analytics for a specific log file
+      operationId: getFileAnalytics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+        - name: granularity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - hour
+              - day
+      responses:
+        '200':
+          description: File analytics summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogAnalyticsResponse'
+        '400':
+          description: Invalid fileId or query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /logs/{fileId}/export:
+    get:
+      tags:
+        - Logs
+      summary: Export a structured CSV investigation report for an owned log file
+      operationId: exportLogFileCsv
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+      responses:
+        '200':
+          description: CSV investigation report
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: Invalid fileId parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Log file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users:
+    get:
+      tags:
+        - Admin
+      summary: List and search user accounts with safe metadata (Super Admin only)
+      operationId: listAdminUsers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 20
+              - 50
+            default: 20
+        - name: search
+          in: query
+          required: false
+          allowReserved: true
+          description: Case-insensitive search on user name or email
+          schema:
+            type: string
+            maxLength: 200
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - USER
+              - SUPER_ADMIN
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - createdAt
+              - name
+              - email
+              - lastLoginAt
+            default: createdAt
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+      responses:
+        '200':
+          description: Paginated list of user accounts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserListResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users/{userId}/status:
+    patch:
+      tags:
+        - Admin
+      summary: Activate or deactivate a user account (Super Admin only)
+      operationId: updateAdminUserStatus
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserStatusRequest'
+      responses:
+        '200':
+          description: User status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserSummary'
+        '400':
+          description: Invalid request or self-deactivation attempted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions or protected Super Admin account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/metrics:
+    get:
+      tags:
+        - Admin
+      summary: Get platform-wide user and log-processing metrics (Super Admin only)
+      operationId: getAdminMetrics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Platform and log-processing metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminMetricsResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/inquiries:
+    get:
+      tags:
+        - Admin
+      summary: List and search submitted contact inquiries and bug reports (Super Admin only)
+      operationId: listAdminInquiries
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 20
+              - 50
+            default: 20
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - DISCUSSION
+              - BUG_REPORT
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - OPEN
+              - IN_REVIEW
+              - RESOLVED
+        - name: search
+          in: query
+          required: false
+          allowReserved: true
+          description: Case-insensitive search on sender name, email, subject, or message
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: Paginated list of submitted inquiries and bug reports
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminInquiryListResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/inquiries/{inquiryId}/status:
+    patch:
+      tags:
+        - Admin
+      summary: Update triage status of a contact inquiry or bug report (Super Admin only)
+      operationId: updateAdminInquiryStatus
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: inquiryId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInquiryStatusRequest'
+      responses:
+        '200':
+          description: Inquiry status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactInquirySummary'
+        '400':
+          description: Invalid inquiry ID or status payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Inquiry not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /contact:
+    post:
+      tags:
+        - Contact
+      summary: Submit a product discussion or bug report inquiry (public)
+      operationId: submitContactInquiry
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitInquiryRequest'
+      responses:
+        '201':
+          description: Inquiry submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactInquirySummary'
+        '400':
+          description: Invalid inquiry payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
     HealthResponse:
       type: object
@@ -49,3 +1718,828 @@ components:
           type: array
           items:
             type: string
+    MessageResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          example: Operation completed successfully
+    CursorPageInfo:
+      type: object
+      additionalProperties: false
+      required:
+        - limit
+        - nextCursor
+        - hasNextPage
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+        nextCursor:
+          type: string
+          nullable: true
+        hasNextPage:
+          type: boolean
+    UserProfile:
+      type: object
+      required:
+        - id
+        - email
+        - name
+        - role
+        - isActive
+        - createdAt
+      properties:
+        id:
+          type: string
+          example: 65f0a1b2c3d4e5f600000001
+        email:
+          type: string
+          format: email
+          example: developer@example.com
+        name:
+          type: string
+          example: Alex Developer
+        role:
+          type: string
+          enum:
+            - USER
+            - SUPER_ADMIN
+        isActive:
+          type: boolean
+          example: true
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - name
+        - password
+        - verificationToken
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+          pattern: \S
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+        verificationToken:
+          type: string
+          minLength: 32
+    CheckEmailRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: developer@loglens.dev
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+    AuthResponse:
+      type: object
+      required:
+        - token
+        - refreshToken
+        - user
+      properties:
+        token:
+          type: string
+        refreshToken:
+          type: string
+        user:
+          $ref: '#/components/schemas/UserProfile'
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+    LogoutRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+    ForgotPasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+    VerifyOtpRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - otp
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        otp:
+          type: string
+          pattern: ^\d{6}$
+          minLength: 6
+          maxLength: 6
+    VerifyOtpResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - resetToken
+      properties:
+        message:
+          type: string
+        resetToken:
+          type: string
+    SendSignupOtpRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - name
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+          pattern: \S
+    VerifySignupOtpResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - verificationToken
+      properties:
+        message:
+          type: string
+        verificationToken:
+          type: string
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - resetToken
+        - newPassword
+      properties:
+        resetToken:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          minLength: 64
+          maxLength: 64
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 72
+    SeverityCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+        - warn
+        - info
+        - debug
+        - trace
+        - fatal
+        - unknown
+      properties:
+        error:
+          type: integer
+          minimum: 0
+        warn:
+          type: integer
+          minimum: 0
+        info:
+          type: integer
+          minimum: 0
+        debug:
+          type: integer
+          minimum: 0
+        trace:
+          type: integer
+          minimum: 0
+        fatal:
+          type: integer
+          minimum: 0
+        unknown:
+          type: integer
+          minimum: 0
+    LogFileSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - originalFilename
+        - mimeType
+        - fileSizeBytes
+        - processingStatus
+        - processingError
+        - totalLineCount
+        - parsedEntryCount
+        - malformedLineCount
+        - severityCounts
+        - earliestTimestamp
+        - latestTimestamp
+        - processedAt
+        - createdAt
+      properties:
+        id:
+          type: string
+        originalFilename:
+          type: string
+        mimeType:
+          type: string
+        fileSizeBytes:
+          type: integer
+          minimum: 0
+        processingStatus:
+          type: string
+          enum:
+            - PENDING
+            - PROCESSING
+            - COMPLETED
+            - COMPLETED_WITH_ERRORS
+            - FAILED
+        processingError:
+          type: string
+          nullable: true
+        totalLineCount:
+          type: integer
+          minimum: 0
+        parsedEntryCount:
+          type: integer
+          minimum: 0
+        malformedLineCount:
+          type: integer
+          minimum: 0
+        severityCounts:
+          $ref: '#/components/schemas/SeverityCounts'
+        earliestTimestamp:
+          type: string
+          format: date-time
+          nullable: true
+        latestTimestamp:
+          type: string
+          format: date-time
+          nullable: true
+        processedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    LogFileListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - pageInfo
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogFileSummary'
+        pageInfo:
+          $ref: '#/components/schemas/CursorPageInfo'
+    LogEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - logFileId
+        - lineNumber
+        - endLineNumber
+        - timestamp
+        - severity
+        - rawSeverity
+        - message
+        - rawContent
+        - logger
+        - thread
+        - normalizedMessage
+        - fingerprint
+        - isMalformed
+        - parseErrorReason
+        - createdAt
+      properties:
+        id:
+          type: string
+        logFileId:
+          type: string
+        lineNumber:
+          type: integer
+          minimum: 1
+        endLineNumber:
+          type: integer
+          minimum: 1
+        timestamp:
+          type: string
+          format: date-time
+          nullable: true
+        severity:
+          type: string
+          nullable: true
+          enum:
+            - ERROR
+            - WARN
+            - INFO
+            - DEBUG
+            - TRACE
+            - FATAL
+            - UNKNOWN
+        rawSeverity:
+          type: string
+          nullable: true
+        message:
+          type: string
+        rawContent:
+          type: string
+        logger:
+          type: string
+          nullable: true
+        thread:
+          type: string
+          nullable: true
+        normalizedMessage:
+          type: string
+          nullable: true
+        fingerprint:
+          type: string
+          nullable: true
+        isMalformed:
+          type: boolean
+        parseErrorReason:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    LogEntryListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - pageInfo
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogEntry'
+        pageInfo:
+          $ref: '#/components/schemas/CursorPageInfo'
+    LoggersResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - loggers
+        - page
+        - limit
+        - total
+        - hasMore
+      properties:
+        loggers:
+          type: array
+          items:
+            type: string
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        hasMore:
+          type: boolean
+    ErrorGroup:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - logFileId
+        - fingerprint
+        - normalizedMessage
+        - sampleRawMessage
+        - severity
+        - occurrenceCount
+        - firstSeenAt
+        - lastSeenAt
+      properties:
+        id:
+          type: string
+        logFileId:
+          type: string
+        fingerprint:
+          type: string
+        normalizedMessage:
+          type: string
+        sampleRawMessage:
+          type: string
+        severity:
+          type: string
+          enum:
+            - FATAL
+            - ERROR
+            - WARN
+        occurrenceCount:
+          type: integer
+          minimum: 1
+        firstSeenAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastSeenAt:
+          type: string
+          format: date-time
+          nullable: true
+    ErrorGroupListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - page
+        - limit
+        - total
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorGroup'
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        hasMore:
+          type: boolean
+    TimelineBucket:
+      type: object
+      additionalProperties: false
+      required:
+        - bucket
+        - total
+        - error
+        - warn
+        - info
+        - other
+      properties:
+        bucket:
+          type: string
+          format: date-time
+        total:
+          type: integer
+          minimum: 0
+        error:
+          type: integer
+          minimum: 0
+        warn:
+          type: integer
+          minimum: 0
+        info:
+          type: integer
+          minimum: 0
+        other:
+          type: integer
+          minimum: 0
+    AdminUserSummary:
+      type: object
+      required:
+        - id
+        - email
+        - name
+        - role
+        - isActive
+        - deactivatedAt
+        - lastLoginAt
+        - createdAt
+      properties:
+        id:
+          type: string
+          example: 65f0a1b2c3d4e5f600000001
+        email:
+          type: string
+          format: email
+          example: developer@example.com
+        name:
+          type: string
+          example: Alex Developer
+        role:
+          type: string
+          enum:
+            - USER
+            - SUPER_ADMIN
+        isActive:
+          type: boolean
+          example: true
+        deactivatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    AdminUserListResponse:
+      type: object
+      required:
+        - items
+        - page
+        - limit
+        - total
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserSummary'
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        hasMore:
+          type: boolean
+    UpdateUserStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - isActive
+      properties:
+        isActive:
+          type: boolean
+    AdminMetricsResponse:
+      type: object
+      required:
+        - users
+        - files
+        - entries
+      properties:
+        users:
+          type: object
+          required:
+            - total
+            - active
+            - deactivated
+            - superAdmins
+          properties:
+            total:
+              type: integer
+              minimum: 0
+            active:
+              type: integer
+              minimum: 0
+            deactivated:
+              type: integer
+              minimum: 0
+            superAdmins:
+              type: integer
+              minimum: 0
+        files:
+          type: object
+          required:
+            - total
+            - pending
+            - processing
+            - completed
+            - completedWithErrors
+            - failed
+            - totalSizeBytes
+          properties:
+            total:
+              type: integer
+              minimum: 0
+            pending:
+              type: integer
+              minimum: 0
+            processing:
+              type: integer
+              minimum: 0
+            completed:
+              type: integer
+              minimum: 0
+            completedWithErrors:
+              type: integer
+              minimum: 0
+            failed:
+              type: integer
+              minimum: 0
+            totalSizeBytes:
+              type: integer
+              minimum: 0
+        entries:
+          type: object
+          required:
+            - totalParsedEntries
+            - totalMalformedLines
+            - totalErrorGroups
+          properties:
+            totalParsedEntries:
+              type: integer
+              minimum: 0
+            totalMalformedLines:
+              type: integer
+              minimum: 0
+            totalErrorGroups:
+              type: integer
+              minimum: 0
+    LogAnalyticsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - severityCounts
+        - totalParsedEntries
+        - malformedLineCount
+        - untimestampedCount
+        - granularity
+        - timeline
+      properties:
+        severityCounts:
+          $ref: '#/components/schemas/SeverityCounts'
+        totalParsedEntries:
+          type: integer
+          minimum: 0
+        malformedLineCount:
+          type: integer
+          minimum: 0
+        untimestampedCount:
+          type: integer
+          minimum: 0
+        granularity:
+          type: string
+          enum:
+            - hour
+            - day
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineBucket'
+    SubmitInquiryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - email
+        - category
+        - subject
+        - message
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          minLength: 5
+          maxLength: 254
+        category:
+          type: string
+          enum:
+            - DISCUSSION
+            - BUG_REPORT
+        subject:
+          type: string
+          minLength: 3
+          maxLength: 150
+        message:
+          type: string
+          minLength: 10
+          maxLength: 2000
+    ContactInquirySummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - email
+        - category
+        - subject
+        - message
+        - status
+        - resolvedAt
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        category:
+          type: string
+          enum:
+            - DISCUSSION
+            - BUG_REPORT
+        subject:
+          type: string
+        message:
+          type: string
+        status:
+          type: string
+          enum:
+            - OPEN
+            - IN_REVIEW
+            - RESOLVED
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AdminInquiryListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - page
+        - limit
+        - total
+        - totalPages
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactInquirySummary'
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+    UpdateInquiryStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - OPEN
+            - IN_REVIEW
+            - RESOLVED

@@ -1,0 +1,21 @@
+type: object
+additionalProperties: false
+required:
+  - items
+  - page
+  - limit
+  - total
+  - totalPages
+properties:
+  items:
+    type: array
+    items:
+      $ref: ./ContactInquirySummary.yaml
+  page:
+    type: integer
+  limit:
+    type: integer
+  total:
+    type: integer
+  totalPages:
+    type: integer

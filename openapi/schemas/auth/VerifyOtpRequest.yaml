@@ -1,0 +1,15 @@
+type: object
+additionalProperties: false
+required:
+  - email
+  - otp
+properties:
+  email:
+    type: string
+    format: email
+    maxLength: 254
+  otp:
+    type: string
+    pattern: '^\d{6}$'
+    minLength: 6
+    maxLength: 6

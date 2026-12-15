@@ -1,0 +1,56 @@
+post:
+  tags:
+    - Logs
+  summary: Upload and parse a log file
+  operationId: uploadLogFile
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      multipart/form-data:
+        schema:
+          type: object
+          required:
+            - file
+          properties:
+            file:
+              type: string
+              format: binary
+  responses:
+    '202':
+      description: Log file accepted and queued for asynchronous processing
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/logs/LogFileSummary.yaml
+    '400':
+      description: Validation error or missing/empty file
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '413':
+      description: Uploaded file exceeds maximum allowed size
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '415':
+      description: Unsupported file type or binary payload
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

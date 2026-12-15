@@ -1,0 +1,31 @@
+post:
+  tags:
+    - Contact
+  summary: Submit a product discussion or bug report inquiry (public)
+  operationId: submitContactInquiry
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../schemas/contact/SubmitInquiryRequest.yaml
+  responses:
+    '201':
+      description: Inquiry submitted successfully
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/contact/ContactInquirySummary.yaml
+    '400':
+      description: Invalid inquiry payload
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

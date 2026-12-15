@@ -1,0 +1,12 @@
+type: object
+required:
+  - token
+  - refreshToken
+  - user
+properties:
+  token:
+    type: string
+  refreshToken:
+    type: string
+  user:
+    $ref: ./UserProfile.yaml

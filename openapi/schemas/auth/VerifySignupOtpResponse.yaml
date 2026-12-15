@@ -1,0 +1,10 @@
+type: object
+additionalProperties: false
+required:
+  - message
+  - verificationToken
+properties:
+  message:
+    type: string
+  verificationToken:
+    type: string

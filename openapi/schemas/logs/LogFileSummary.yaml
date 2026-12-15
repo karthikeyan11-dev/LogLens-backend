@@ -1,0 +1,64 @@
+type: object
+additionalProperties: false
+required:
+  - id
+  - originalFilename
+  - mimeType
+  - fileSizeBytes
+  - processingStatus
+  - processingError
+  - totalLineCount
+  - parsedEntryCount
+  - malformedLineCount
+  - severityCounts
+  - earliestTimestamp
+  - latestTimestamp
+  - processedAt
+  - createdAt
+properties:
+  id:
+    type: string
+  originalFilename:
+    type: string
+  mimeType:
+    type: string
+  fileSizeBytes:
+    type: integer
+    minimum: 0
+  processingStatus:
+    type: string
+    enum:
+      - PENDING
+      - PROCESSING
+      - COMPLETED
+      - COMPLETED_WITH_ERRORS
+      - FAILED
+  processingError:
+    type: string
+    nullable: true
+  totalLineCount:
+    type: integer
+    minimum: 0
+  parsedEntryCount:
+    type: integer
+    minimum: 0
+  malformedLineCount:
+    type: integer
+    minimum: 0
+  severityCounts:
+    $ref: ./SeverityCounts.yaml
+  earliestTimestamp:
+    type: string
+    format: date-time
+    nullable: true
+  latestTimestamp:
+    type: string
+    format: date-time
+    nullable: true
+  processedAt:
+    type: string
+    format: date-time
+    nullable: true
+  createdAt:
+    type: string
+    format: date-time

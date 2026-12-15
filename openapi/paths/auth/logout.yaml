@@ -1,0 +1,36 @@
+post:
+  tags:
+    - Auth
+  summary: Revoke current refresh token session
+  operationId: logoutUser
+  requestBody:
+    required: false
+    content:
+      application/json:
+        schema:
+          $ref: ../../schemas/auth/LogoutRequest.yaml
+  responses:
+    '200':
+      description: Logged out successfully
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/MessageResponse.yaml
+    '400':
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

@@ -1,0 +1,15 @@
+type: object
+additionalProperties: false
+required:
+  - limit
+  - nextCursor
+  - hasNextPage
+properties:
+  limit:
+    type: integer
+    minimum: 1
+  nextCursor:
+    type: string
+    nullable: true
+  hasNextPage:
+    type: boolean
