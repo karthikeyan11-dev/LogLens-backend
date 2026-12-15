@@ -1,0 +1,46 @@
+type: object
+additionalProperties: false
+required:
+  - id
+  - name
+  - email
+  - category
+  - subject
+  - message
+  - status
+  - resolvedAt
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    type: string
+  name:
+    type: string
+  email:
+    type: string
+    format: email
+  category:
+    type: string
+    enum:
+      - DISCUSSION
+      - BUG_REPORT
+  subject:
+    type: string
+  message:
+    type: string
+  status:
+    type: string
+    enum:
+      - OPEN
+      - IN_REVIEW
+      - RESOLVED
+  resolvedAt:
+    type: string
+    format: date-time
+    nullable: true
+  createdAt:
+    type: string
+    format: date-time
+  updatedAt:
+    type: string
+    format: date-time

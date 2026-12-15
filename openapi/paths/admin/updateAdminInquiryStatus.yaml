@@ -1,0 +1,57 @@
+patch:
+  tags:
+    - Admin
+  summary: Update triage status of a contact inquiry or bug report (Super Admin only)
+  operationId: updateAdminInquiryStatus
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: inquiryId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-fA-F]{24}$'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../schemas/contact/UpdateInquiryStatusRequest.yaml
+  responses:
+    '200':
+      description: Inquiry status updated
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/contact/ContactInquirySummary.yaml
+    '400':
+      description: Invalid inquiry ID or status payload
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '403':
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '404':
+      description: Inquiry not found
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

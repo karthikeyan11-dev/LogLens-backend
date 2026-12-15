@@ -1,0 +1,11 @@
+type: object
+additionalProperties: false
+required:
+  - status
+properties:
+  status:
+    type: string
+    enum:
+      - OPEN
+      - IN_REVIEW
+      - RESOLVED
