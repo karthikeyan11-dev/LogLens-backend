@@ -4,6 +4,7 @@ required:
   - email
   - name
   - password
+  - verificationToken
 properties:
   email:
     type: string
@@ -18,3 +19,6 @@ properties:
     type: string
     minLength: 8
     maxLength: 72
+  verificationToken:
+    type: string
+    minLength: 32

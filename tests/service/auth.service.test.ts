@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
 
+import { env } from '../../src/config/env';
 import { OtpPurpose } from '../../src/constants/otp';
 import { UserRole } from '../../src/constants/roles';
 import * as otpRepo from '../../src/repo/otp.repo';
@@ -16,9 +17,11 @@ import {
   refreshTokenService,
   registerUserService,
   resetPasswordService,
+  sendSignupOtpService,
   signAuthToken,
   verifyAuthToken,
   verifyOtpService,
+  verifySignupOtpService,
 } from '../../src/service/auth.service';
 import * as emailService from '../../src/service/email.service';
 import { AppError } from '../../src/utils/AppError';
@@ -67,14 +70,29 @@ describe('auth service', () => {
     expect(() => verifyAuthToken('not-a-jwt')).toThrow('Invalid or expired authentication token');
   });
 
-  it('registers a new USER with trimmed name and rejects duplicate emails', async () => {
+  it('registers a new USER with valid verificationToken, trimmed name, and rejects duplicate or unverified emails', async () => {
+    const verificationToken = 'v'.repeat(64);
     jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
+    jest.mocked(otpRepo.consumeResetTokenAtomically).mockResolvedValueOnce({
+      _id: new Types.ObjectId(),
+      email: 'dev@loglens.dev',
+      otpHash: 'h',
+      purpose: OtpPurpose.SIGNUP_VERIFICATION,
+      expiresAt: new Date(Date.now() + 60_000),
+      attempts: 0,
+      verifiedAt: new Date(),
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+      usedAt: new Date(),
+      createdAt: new Date(),
+    });
     jest.mocked(userRepo.createUser).mockResolvedValueOnce(baseUser);
 
     const res = await registerUserService({
       email: 'Dev@LogLens.dev',
       name: '  Dev User  ',
       password: 'Password123!',
+      verificationToken,
     });
 
     expect(userRepo.createUser).toHaveBeenCalledWith(
@@ -84,6 +102,7 @@ describe('auth service', () => {
         role: UserRole.USER,
       }),
     );
+    expect(emailService.enqueueWelcomeEmail).toHaveBeenCalledTimes(1);
     expect(res.user.role).toBe(UserRole.USER);
     expect(typeof res.token).toBe('string');
     expect('passwordHash' in res.user).toBe(false);
@@ -94,8 +113,20 @@ describe('auth service', () => {
         email: 'dev@loglens.dev',
         name: 'Dev User',
         password: 'Password123!',
+        verificationToken,
       }),
     ).rejects.toThrow('Email is already registered');
+
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
+    jest.mocked(otpRepo.consumeResetTokenAtomically).mockResolvedValueOnce(null);
+    await expect(
+      registerUserService({
+        email: 'dev@loglens.dev',
+        name: 'Dev User',
+        password: 'Password123!',
+        verificationToken,
+      }),
+    ).rejects.toThrow('Invalid or expired email verification token');
   });
 
   it('validates normalized name (rejects empty, whitespace-only, too short, and too long)', async () => {
@@ -104,6 +135,7 @@ describe('auth service', () => {
         email: 'dev@loglens.dev',
         name: '',
         password: 'Password123!',
+        verificationToken: 'v'.repeat(64),
       }),
     ).rejects.toThrow('Name cannot be empty or whitespace-only');
 
@@ -112,6 +144,7 @@ describe('auth service', () => {
         email: 'dev@loglens.dev',
         name: '   \t\n  ',
         password: 'Password123!',
+        verificationToken: 'v'.repeat(64),
       }),
     ).rejects.toThrow('Name cannot be empty or whitespace-only');
 
@@ -120,6 +153,7 @@ describe('auth service', () => {
         email: 'dev@loglens.dev',
         name: ' A ',
         password: 'Password123!',
+        verificationToken: 'v'.repeat(64),
       }),
     ).rejects.toThrow('Name must be between 2 and 120 characters');
 
@@ -128,6 +162,7 @@ describe('auth service', () => {
         email: 'dev@loglens.dev',
         name: 'a'.repeat(121),
         password: 'Password123!',
+        verificationToken: 'v'.repeat(64),
       }),
     ).rejects.toThrow('Name must be between 2 and 120 characters');
   });
@@ -138,16 +173,31 @@ describe('auth service', () => {
         email: 'dev@loglens.dev',
         name: 'Dev User',
         password: 'short',
+        verificationToken: 'v'.repeat(64),
       }),
     ).rejects.toThrow('Password must be at least 8 characters long');
 
     const exact72Bytes = 'a'.repeat(72);
     jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
+    jest.mocked(otpRepo.consumeResetTokenAtomically).mockResolvedValueOnce({
+      _id: new Types.ObjectId(),
+      email: 'dev@loglens.dev',
+      otpHash: 'h',
+      purpose: OtpPurpose.SIGNUP_VERIFICATION,
+      expiresAt: new Date(Date.now() + 60_000),
+      attempts: 0,
+      verifiedAt: new Date(),
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+      usedAt: new Date(),
+      createdAt: new Date(),
+    });
     jest.mocked(userRepo.createUser).mockResolvedValueOnce(baseUser);
     const okRes = await registerUserService({
       email: 'dev@loglens.dev',
       name: 'Dev User',
       password: exact72Bytes,
+      verificationToken: 'v'.repeat(64),
     });
     expect(okRes.user.email).toBe(baseUser.email);
 
@@ -157,6 +207,7 @@ describe('auth service', () => {
         email: 'dev@loglens.dev',
         name: 'Dev User',
         password: `${exact72Bytes}b`,
+        verificationToken: 'v'.repeat(64),
       }),
     ).rejects.toThrow('Password must not exceed 72 UTF-8 bytes');
 
@@ -166,6 +217,7 @@ describe('auth service', () => {
         email: 'dev@loglens.dev',
         name: 'Dev User',
         password: '😀'.repeat(25),
+        verificationToken: 'v'.repeat(64),
       }),
     ).rejects.toThrow('Password must not exceed 72 UTF-8 bytes');
   });
@@ -203,6 +255,7 @@ describe('auth service', () => {
     const res = await loginUserService({ email: 'dev@loglens.dev', password: 'Password123!' });
     expect(res.user.email).toBe(baseUser.email);
     expect(typeof res.token).toBe('string');
+    expect(emailService.enqueueWelcomeEmail).not.toHaveBeenCalled();
   });
 
   it('enforces 72 UTF-8 byte limit on login without leaking account existence', async () => {
@@ -510,5 +563,92 @@ describe('auth service', () => {
 
     const res2 = await logoutUserService(baseUser._id.toString());
     expect(res2).toEqual({ message: 'Logged out successfully' });
+  });
+
+  it('sendSignupOtpService checks duplicates, enforces cooldown, handles email errors, and verifySignupOtpService issues token', async () => {
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(baseUser);
+    await expect(
+      sendSignupOtpService({ name: 'Dev User', email: 'dev@loglens.dev' }),
+    ).rejects.toThrow('An account with this email already exists');
+
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
+    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce({
+      _id: new Types.ObjectId(),
+      email: 'new@loglens.dev',
+      otpHash: 'h',
+      purpose: OtpPurpose.SIGNUP_VERIFICATION,
+      expiresAt: new Date(Date.now() + 60_000),
+      attempts: 0,
+      verifiedAt: null,
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+      usedAt: null,
+      createdAt: new Date(),
+    });
+    await expect(
+      sendSignupOtpService({ name: 'New User', email: 'new@loglens.dev' }),
+    ).rejects.toMatchObject({ statusCode: 429 });
+
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
+    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce(null);
+    jest.spyOn(otpUtils, 'generateOtpCode').mockReturnValueOnce('654321');
+    jest.mocked(emailService.sendSignupOtpEmail).mockRejectedValueOnce(new Error('SMTP down'));
+    await expect(
+      sendSignupOtpService({ name: 'New User', email: 'new@loglens.dev' }),
+    ).rejects.toThrow('SMTP down');
+    expect(otpRepo.invalidateOtpsForEmail).toHaveBeenCalledWith(
+      'new@loglens.dev',
+      OtpPurpose.SIGNUP_VERIFICATION,
+    );
+
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
+    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce({
+      _id: new Types.ObjectId(),
+      email: 'new@loglens.dev',
+      otpHash: 'h',
+      purpose: OtpPurpose.SIGNUP_VERIFICATION,
+      expiresAt: new Date(Date.now() + 60_000),
+      attempts: 0,
+      verifiedAt: null,
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+      usedAt: null,
+      createdAt: new Date(Date.now() - 60_000),
+    });
+    jest.spyOn(otpUtils, 'generateOtpCode').mockReturnValueOnce('654321');
+    jest.mocked(emailService.sendSignupOtpEmail).mockResolvedValueOnce();
+    const sent = await sendSignupOtpService({ name: 'New User', email: 'new@loglens.dev' });
+    expect(sent.message).toBe('Verification code sent to your email.');
+
+    // Zero cooldown branch
+    const origCooldown = env.otp.resendCooldownSeconds;
+    env.otp.resendCooldownSeconds = 0;
+    jest.mocked(userRepo.findUserByEmail).mockResolvedValueOnce(null);
+    jest.spyOn(otpUtils, 'generateOtpCode').mockReturnValueOnce('654321');
+    jest.mocked(emailService.sendSignupOtpEmail).mockResolvedValueOnce();
+    await sendSignupOtpService({ name: 'New User', email: 'new@loglens.dev' });
+    env.otp.resendCooldownSeconds = origCooldown;
+
+    // verifySignupOtpService
+    jest.mocked(otpRepo.findLatestActiveOtp).mockResolvedValueOnce({
+      _id: new Types.ObjectId(),
+      email: 'new@loglens.dev',
+      otpHash: 'h',
+      purpose: OtpPurpose.SIGNUP_VERIFICATION,
+      expiresAt: new Date(Date.now() + 60_000),
+      attempts: 0,
+      verifiedAt: null,
+      resetTokenHash: null,
+      resetTokenExpiresAt: null,
+      usedAt: null,
+      createdAt: new Date(),
+    });
+    jest.spyOn(otpUtils, 'verifyOtpHash').mockReturnValueOnce(true);
+    jest.spyOn(otpUtils, 'generateResetToken').mockReturnValueOnce('signup-token');
+    const verified = await verifySignupOtpService({ email: 'new@loglens.dev', otp: '654321' });
+    expect(verified).toEqual({
+      message: 'Email verified successfully',
+      verificationToken: 'signup-token',
+    });
   });
 });

@@ -7,7 +7,9 @@ import {
   refreshTokenService,
   registerUserService,
   resetPasswordService,
+  sendSignupOtpService,
   verifyOtpService,
+  verifySignupOtpService,
 } from '../service/auth.service';
 import type { TypedRequest } from '../types/api';
 import type { TypedNext, TypedResponse } from '../types/express';
@@ -130,6 +132,32 @@ export const resetPassword = async (
 ): Promise<void> => {
   try {
     const result = await resetPasswordService(req.body);
+    res.status(200).json(result);
+  } catch (err: unknown) {
+    next(err);
+  }
+};
+
+export const sendSignupOtp = async (
+  req: TypedRequest['sendSignupOtp'],
+  res: TypedResponse<'sendSignupOtp'>,
+  next: TypedNext,
+): Promise<void> => {
+  try {
+    const result = await sendSignupOtpService(req.body);
+    res.status(200).json(result);
+  } catch (err: unknown) {
+    next(err);
+  }
+};
+
+export const verifySignupOtp = async (
+  req: TypedRequest['verifySignupOtp'],
+  res: TypedResponse<'verifySignupOtp'>,
+  next: TypedNext,
+): Promise<void> => {
+  try {
+    const result = await verifySignupOtpService(req.body);
     res.status(200).json(result);
   } catch (err: unknown) {
     next(err);

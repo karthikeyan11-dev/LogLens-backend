@@ -1,0 +1,43 @@
+post:
+  tags:
+    - Auth
+  summary: Verify registration email OTP and issue single-use verification token
+  operationId: verifySignupOtp
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../schemas/auth/VerifyOtpRequest.yaml
+  responses:
+    '200':
+      description: Email verified
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/auth/VerifySignupOtpResponse.yaml
+    '400':
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '401':
+      description: Invalid or expired verification code
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '429':
+      description: Too many verification attempts
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml
+    '500':
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: ../../schemas/common/ErrorResponse.yaml

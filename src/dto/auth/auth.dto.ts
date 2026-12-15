@@ -11,3 +11,5 @@ export type ForgotPasswordRequestDto = components['schemas']['ForgotPasswordRequ
 export type VerifyOtpRequestDto = components['schemas']['VerifyOtpRequest'];
 export type VerifyOtpResponseDto = components['schemas']['VerifyOtpResponse'];
 export type ResetPasswordRequestDto = components['schemas']['ResetPasswordRequest'];
+export type SendSignupOtpRequestDto = components['schemas']['SendSignupOtpRequest'];
+export type VerifySignupOtpResponseDto = components['schemas']['VerifySignupOtpResponse'];

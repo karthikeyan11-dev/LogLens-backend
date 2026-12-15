@@ -34,6 +34,7 @@ export type AppEnv = {
   otp: {
     expiresMinutes: number;
     maxAttempts: number;
+    resendCooldownSeconds: number;
   };
 };
 
@@ -62,6 +63,7 @@ const envSchema = z
     BREVO_API_KEY: z.string().optional().default(''),
     OTP_EXPIRES_MINUTES: z.coerce.number().int().positive().max(60).default(10),
     OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().max(20).default(5),
+    OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().nonnegative().max(300).default(30),
   })
   .superRefine((data, ctx) => {
     if (data.EMAIL_PROVIDER === 'brevo' && data.BREVO_API_KEY.trim().length === 0) {
@@ -113,6 +115,7 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env): AppEnv => {
     otp: {
       expiresMinutes: parsed.data.OTP_EXPIRES_MINUTES,
       maxAttempts: parsed.data.OTP_MAX_ATTEMPTS,
+      resendCooldownSeconds: parsed.data.OTP_RESEND_COOLDOWN_SECONDS,
     },
   };
 };

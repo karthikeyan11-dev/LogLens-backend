@@ -38,6 +38,7 @@ describe('env config', () => {
       otp: {
         expiresMinutes: 10,
         maxAttempts: 5,
+        resendCooldownSeconds: 30,
       },
     });
   });

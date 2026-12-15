@@ -14,7 +14,9 @@ export {
   refreshToken,
   registerUser,
   resetPassword,
+  sendSignupOtp,
   verifyOtp,
+  verifySignupOtp,
 } from '../controller/auth.controller';
 export { getHealth } from '../controller/health.controller';
 export {

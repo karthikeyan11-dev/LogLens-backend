@@ -5,6 +5,7 @@ import {
   enqueueWelcomeEmail,
   sendEmailDirect,
   sendPasswordResetOtpEmail,
+  sendSignupOtpEmail,
 } from '../../src/service/email.service';
 import { AppError } from '../../src/utils/AppError';
 import { logger } from '../../src/utils/logger';
@@ -51,6 +52,26 @@ describe('email service', () => {
         otp: '123456',
       }),
     ).rejects.toThrow(new AppError(502, 'Unable to send verification email at this time'));
+
+    await sendSignupOtpEmail({
+      to: 'new@loglens.dev',
+      toName: 'New User',
+      otp: '654321',
+    });
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'new@loglens.dev',
+        toName: 'New User',
+        subject: 'LogLens — Email Verification Code',
+      }),
+    );
+
+    await sendSignupOtpEmail({
+      to: 'new2@loglens.dev',
+      toName: 'New User 2',
+      otp: '112233',
+      expiresMinutes: 12,
+    });
   });
 
   it('enqueues welcome and log-processed emails and logs enqueue failures safely', async () => {
