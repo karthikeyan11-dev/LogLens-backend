@@ -116,7 +116,7 @@ pnpm dev          # Starts Vite at http://localhost:5173
 ```bash
 pnpm format:check
 pnpm lint
-pnpm test:coverage   # 54 test suites, 161 tests, 100% coverage
+pnpm test:coverage   # 54 test suites, 162 tests, 100% coverage
 pnpm build
 ```
 
