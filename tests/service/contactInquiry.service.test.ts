@@ -97,17 +97,67 @@ describe('contactInquiry service', () => {
     });
   });
 
-  it('updateAdminInquiryStatusService updates status or throws 404 when missing', async () => {
+  it('updateAdminInquiryStatusService enforces forward-only transitions and throws 404/409 appropriately', async () => {
+    jest.mocked(contactInquiryRepo.findContactInquiryById).mockResolvedValueOnce(baseInquiry);
+    jest.mocked(contactInquiryRepo.updateContactInquiryStatus).mockResolvedValueOnce({
+      ...baseInquiry,
+      status: ContactStatus.IN_REVIEW,
+      resolvedAt: null,
+    });
+
+    const inReview = await updateAdminInquiryStatusService(id.toString(), { status: 'IN_REVIEW' });
+    expect(inReview.status).toBe(ContactStatus.IN_REVIEW);
+
+    jest.mocked(contactInquiryRepo.findContactInquiryById).mockResolvedValueOnce({
+      ...baseInquiry,
+      status: ContactStatus.IN_REVIEW,
+    });
     jest.mocked(contactInquiryRepo.updateContactInquiryStatus).mockResolvedValueOnce({
       ...baseInquiry,
       status: ContactStatus.RESOLVED,
       resolvedAt: now,
     });
 
-    const updated = await updateAdminInquiryStatusService(id.toString(), { status: 'RESOLVED' });
-    expect(updated.status).toBe(ContactStatus.RESOLVED);
-    expect(updated.resolvedAt).toBe(now.toISOString());
+    const resolved = await updateAdminInquiryStatusService(id.toString(), { status: 'RESOLVED' });
+    expect(resolved.status).toBe(ContactStatus.RESOLVED);
+    expect(resolved.resolvedAt).toBe(now.toISOString());
 
+    // Reject downgrade IN_REVIEW -> OPEN
+    jest.mocked(contactInquiryRepo.findContactInquiryById).mockResolvedValueOnce({
+      ...baseInquiry,
+      status: ContactStatus.IN_REVIEW,
+    });
+    await expect(
+      updateAdminInquiryStatusService(id.toString(), { status: 'OPEN' }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: CONTACT_ERROR_MESSAGES.INVALID_STATUS_TRANSITION,
+    });
+
+    // Reject modifying RESOLVED -> IN_REVIEW
+    jest.mocked(contactInquiryRepo.findContactInquiryById).mockResolvedValueOnce({
+      ...baseInquiry,
+      status: ContactStatus.RESOLVED,
+      resolvedAt: now,
+    });
+    await expect(
+      updateAdminInquiryStatusService(id.toString(), { status: 'IN_REVIEW' }),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      message: CONTACT_ERROR_MESSAGES.INVALID_STATUS_TRANSITION,
+    });
+
+    // 404 when inquiry does not exist on lookup
+    jest.mocked(contactInquiryRepo.findContactInquiryById).mockResolvedValueOnce(null);
+    await expect(
+      updateAdminInquiryStatusService(id.toString(), { status: 'IN_REVIEW' }),
+    ).rejects.toMatchObject({
+      statusCode: 404,
+      message: CONTACT_ERROR_MESSAGES.INQUIRY_NOT_FOUND,
+    });
+
+    // 404 when update returns null concurrently
+    jest.mocked(contactInquiryRepo.findContactInquiryById).mockResolvedValueOnce(baseInquiry);
     jest.mocked(contactInquiryRepo.updateContactInquiryStatus).mockResolvedValueOnce(null);
     await expect(
       updateAdminInquiryStatusService(id.toString(), { status: 'IN_REVIEW' }),

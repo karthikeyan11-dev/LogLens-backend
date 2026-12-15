@@ -5,12 +5,14 @@ import {
   type ContactInquiryRecord,
   createContactInquiry,
   findAdminInquiries,
+  findContactInquiryById,
   updateContactInquiryStatus,
 } from '../../src/repo/contactInquiry.repo';
 
 const mockContactInquiryModel = {
   create: jest.fn(),
   find: jest.fn(),
+  findById: jest.fn(),
   countDocuments: jest.fn(),
   findByIdAndUpdate: jest.fn(),
 };
@@ -109,6 +111,18 @@ describe('contactInquiry repo', () => {
       search: '   ',
     });
     expect(emptyResult).toEqual({ items: [], total: 0 });
+  });
+
+  it('findContactInquiryById returns null for invalid ObjectId and queries valid ObjectId', async () => {
+    expect(await findContactInquiryById('invalid-id')).toBeNull();
+    expect(mockContactInquiryModel.findById).not.toHaveBeenCalled();
+
+    const execFind = jest.fn().mockResolvedValueOnce(sampleDoc).mockResolvedValueOnce(null);
+    const lean = jest.fn().mockReturnValue({ exec: execFind });
+    mockContactInquiryModel.findById.mockReturnValue({ lean });
+
+    expect(await findContactInquiryById(id.toString())).toEqual(sampleDoc);
+    expect(await findContactInquiryById(id.toString())).toBeNull();
   });
 
   it('updateContactInquiryStatus handles invalid ObjectId, RESOLVED timestamp, and non-RESOLVED reset', async () => {

@@ -88,6 +88,16 @@ export const findAdminInquiries = async (
   return { items, total };
 };
 
+export const findContactInquiryById = async (
+  inquiryId: string,
+): Promise<ContactInquiryRecord | null> => {
+  if (!Types.ObjectId.isValid(inquiryId)) {
+    return null;
+  }
+
+  return ContactInquiryModel.findById(inquiryId).lean<ContactInquiryRecord | null>().exec();
+};
+
 export const updateContactInquiryStatus = async (
   inquiryId: string,
   status: ContactStatus,
