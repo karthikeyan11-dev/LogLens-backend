@@ -1,0 +1,31 @@
+type: object
+additionalProperties: false
+required:
+  - name
+  - email
+  - category
+  - subject
+  - message
+properties:
+  name:
+    type: string
+    minLength: 2
+    maxLength: 100
+  email:
+    type: string
+    format: email
+    minLength: 5
+    maxLength: 254
+  category:
+    type: string
+    enum:
+      - DISCUSSION
+      - BUG_REPORT
+  subject:
+    type: string
+    minLength: 3
+    maxLength: 150
+  message:
+    type: string
+    minLength: 10
+    maxLength: 2000

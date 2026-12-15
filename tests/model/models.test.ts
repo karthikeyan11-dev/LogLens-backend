@@ -1,9 +1,12 @@
 import { Types } from 'mongoose';
 
+import { ContactCategory, ContactStatus } from '../../src/constants/contact';
 import { LogSeverity, ProcessingStatus } from '../../src/constants/log';
 import { OtpPurpose } from '../../src/constants/otp';
 import { UserRole } from '../../src/constants/roles';
 import {
+  ContactInquiry,
+  ContactInquiryModel,
   ErrorGroup,
   ErrorGroupModel,
   LogEntry,
@@ -29,6 +32,19 @@ describe('Typegoose models', () => {
     expect(Otp).toBeDefined();
     expect(RefreshSession).toBeDefined();
     expect(RefreshSessionModel.collection.name).toBe('refresh_sessions');
+    expect(ContactInquiry).toBeDefined();
+    expect(ContactInquiryModel.collection.name).toBe('contactinquiries');
+
+    const inquiry = new ContactInquiryModel({
+      name: 'Alice',
+      email: 'Alice@Example.com',
+      category: ContactCategory.BUG_REPORT,
+      subject: 'Parser issue',
+      message: 'Sample bug report details here.',
+    });
+    expect(inquiry.status).toBe(ContactStatus.OPEN);
+    expect(inquiry.resolvedAt).toBeNull();
+    expect(inquiry.validateSync()).toBeUndefined();
   });
   it('configures UserModel collection, defaults, and passwordHash select: false', () => {
     expect(UserModel.collection.name).toBe('users');

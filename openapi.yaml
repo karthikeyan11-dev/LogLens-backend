@@ -17,6 +17,8 @@ tags:
     description: Log file upload, parsing, and investigation endpoints
   - name: Admin
     description: Super Admin user management and platform-wide metrics endpoints
+  - name: Contact
+    description: Public contact discussions and bug report submissions
 paths:
   /health:
     get:
@@ -1407,6 +1409,178 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /admin/inquiries:
+    get:
+      tags:
+        - Admin
+      summary: List and search submitted contact inquiries and bug reports (Super Admin only)
+      operationId: listAdminInquiries
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            enum:
+              - 10
+              - 20
+              - 50
+            default: 20
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - DISCUSSION
+              - BUG_REPORT
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - OPEN
+              - IN_REVIEW
+              - RESOLVED
+        - name: search
+          in: query
+          required: false
+          allowReserved: true
+          description: Case-insensitive search on sender name, email, subject, or message
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: Paginated list of submitted inquiries and bug reports
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminInquiryListResponse'
+        '400':
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/inquiries/{inquiryId}/status:
+    patch:
+      tags:
+        - Admin
+      summary: Update triage status of a contact inquiry or bug report (Super Admin only)
+      operationId: updateAdminInquiryStatus
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: inquiryId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInquiryStatusRequest'
+      responses:
+        '200':
+          description: Inquiry status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactInquirySummary'
+        '400':
+          description: Invalid inquiry ID or status payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Inquiry not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /contact:
+    post:
+      tags:
+        - Contact
+      summary: Submit a product discussion or bug report inquiry (public)
+      operationId: submitContactInquiry
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitInquiryRequest'
+      responses:
+        '201':
+          description: Inquiry submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactInquirySummary'
+        '400':
+          description: Invalid inquiry payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
     bearerAuth:
@@ -2119,3 +2293,116 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TimelineBucket'
+    SubmitInquiryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - email
+        - category
+        - subject
+        - message
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          minLength: 5
+          maxLength: 254
+        category:
+          type: string
+          enum:
+            - DISCUSSION
+            - BUG_REPORT
+        subject:
+          type: string
+          minLength: 3
+          maxLength: 150
+        message:
+          type: string
+          minLength: 10
+          maxLength: 2000
+    ContactInquirySummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - email
+        - category
+        - subject
+        - message
+        - status
+        - resolvedAt
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        category:
+          type: string
+          enum:
+            - DISCUSSION
+            - BUG_REPORT
+        subject:
+          type: string
+        message:
+          type: string
+        status:
+          type: string
+          enum:
+            - OPEN
+            - IN_REVIEW
+            - RESOLVED
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AdminInquiryListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - page
+        - limit
+        - total
+        - totalPages
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactInquirySummary'
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+    UpdateInquiryStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - OPEN
+            - IN_REVIEW
+            - RESOLVED

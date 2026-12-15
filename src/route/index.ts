@@ -16,6 +16,11 @@ export {
   resetPassword,
   verifyOtp,
 } from '../controller/auth.controller';
+export {
+  listAdminInquiries,
+  submitContactInquiry,
+  updateAdminInquiryStatus,
+} from '../controller/contactInquiry.controller';
 export { getHealth } from '../controller/health.controller';
 export {
   exportLogFileCsv,
@@ -39,4 +44,6 @@ export const roleRegistry: Record<string, UserRole[]> = {
   listAdminUsers: [UserRole.SUPER_ADMIN],
   updateAdminUserStatus: [UserRole.SUPER_ADMIN],
   getAdminMetrics: [UserRole.SUPER_ADMIN],
+  listAdminInquiries: [UserRole.SUPER_ADMIN],
+  updateAdminInquiryStatus: [UserRole.SUPER_ADMIN],
 };

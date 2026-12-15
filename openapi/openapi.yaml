@@ -21,6 +21,8 @@ tags:
     description: Log file upload, parsing, and investigation endpoints
   - name: Admin
     description: Super Admin user management and platform-wide metrics endpoints
+  - name: Contact
+    description: Public contact discussions and bug report submissions
 
 paths:
   /health:
@@ -69,6 +71,12 @@ paths:
     $ref: ./paths/admin/updateAdminUserStatus.yaml
   /admin/metrics:
     $ref: ./paths/admin/getAdminMetrics.yaml
+  /admin/inquiries:
+    $ref: ./paths/admin/listAdminInquiries.yaml
+  /admin/inquiries/{inquiryId}/status:
+    $ref: ./paths/admin/updateAdminInquiryStatus.yaml
+  /contact:
+    $ref: ./paths/contact/submitInquiry.yaml
 
 components:
   securitySchemes:
@@ -136,3 +144,11 @@ components:
       $ref: ./schemas/admin/AdminMetricsResponse.yaml
     LogAnalyticsResponse:
       $ref: ./schemas/logs/LogAnalyticsResponse.yaml
+    SubmitInquiryRequest:
+      $ref: ./schemas/contact/SubmitInquiryRequest.yaml
+    ContactInquirySummary:
+      $ref: ./schemas/contact/ContactInquirySummary.yaml
+    AdminInquiryListResponse:
+      $ref: ./schemas/contact/AdminInquiryListResponse.yaml
+    UpdateInquiryStatusRequest:
+      $ref: ./schemas/contact/UpdateInquiryStatusRequest.yaml
